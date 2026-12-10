@@ -208,6 +208,11 @@ dos trabajos que se disparan por razones distintas:
 | `banco-local` | Empujón a la rama principal, pull request, y disparo manual | Un laboratorio que **la propia corrida levanta**: dos piezas y un almacén efímero, sobre puertos que le pide al sistema | **Ninguno** |
 | `pruebas` | Disparo manual, y **después de una publicación exitosa** | El sitio **realmente publicado**, en los tres navegadores de la matriz | Los cuatro del laboratorio |
 
+> **Desde el 2026-12-10 el trabajo `pruebas` ya no está en este repositorio.** Se mudó a
+> `hdcm-dev/Lab-Geometria.Private` (flujo `e2e.yml`, runner propio `e2e-geometria`, disparo manual
+> con la referencia a probar), por la regla 11 del Product Owner: ningún repositorio público usa
+> máquinas de la casa. Acá queda sólo `banco-local`, en un runner de GitHub.
+
 **Por qué el modo desplegado no corre en cada cambio, y el otro sí.** El desplegado **toca datos
 reales** —siembra un alumno y trabajos en el laboratorio del docente— y **depende de un anfitrión
 que puede estar caído por razones ajenas al cambio**. Las dos razones son del modo desplegado y de
