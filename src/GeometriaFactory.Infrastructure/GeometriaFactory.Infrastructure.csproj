@@ -20,6 +20,12 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.11" />
     <!-- Emisión y verificación del acceso firmado (`CU-08`). Versión anclada por la etapa `c`. -->
     <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.22.0" />
+    <!-- Seguridad: JsonWebTokens 8.22.0 trae por Microsoft.IdentityModel.Tokens la transitiva
+         Microsoft.Bcl.Cryptography 10.0.2, vulnerable (GHSA-jhxf-6qff-p2jg, CVE-2026-128145: afecta
+         >= 10.0.0 y <= 10.0.15; corregida en 10.0.16). Se fija acá, que es el único proyecto que la trae;
+         la Api, las pruebas de integración y los ejemplos la heredan por la referencia de proyecto.
+         Sacar esta línea cuando JsonWebTokens dependa de una versión corregida. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <!-- Capa de IA (expediente 0002, ADR-14007): sólo el contrato `IChatClient`, versión fija.
          Lo usa únicamente la carpeta `AI/`; lo comprueba `AiSdkOnlyInInfrastructureAiAndComposition`.
          El adaptador concreto (OllamaSharp) NO se referencia acá: lo elige la composición de la Api. -->
