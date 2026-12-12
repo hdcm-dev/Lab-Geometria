@@ -41,6 +41,8 @@ agrega; el texto de abajo no se reescribe.
 
 ## ADR-IA-02 · Contrato de acceso y adaptador del proveedor
 
+**Nota 2026-12-12 ([ADR-14016](../SDD/Docs/Producto/Adrs/ADR-14016-La-IA-Se-Configura-Desde-El-Panel-Del-Administrador.md), expediente 0006):** enmendada (asentada como ADR-14007): la dirección deja de llegar por `AI:Endpoint` y la clave del servicio, si la hay, va cifrada en la base.
+
 | Campo | Contenido |
 |---|---|
 | Estado | propuesta (ADR-02 mínima) |

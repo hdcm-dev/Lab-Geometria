@@ -3,7 +3,7 @@
 **Producto:** Fábrica de Geometría
 **Documento:** ADR-14015-El-Motivo-De-Habilitacion-De-La-IA-Se-Ve-En-Estado.md
 **Versión:** 1.0
-**Estado:** **Propuesta**, pendiente de firma del Product Owner (ACT-ARQ)
+**Estado:** **Propuesta**, pendiente de firma del Product Owner (ACT-ARQ) · **enmendada por [ADR-14016](ADR-14016-La-IA-Se-Configura-Desde-El-Panel-Del-Administrador.md)** (2026-12-12)
 **Fecha:** 2026-11-11
 **Autor:** implementador del asistente de conceptos (agente), banco de traslado de los conocimientos de la capa de IA
 **Nivel:** Producto

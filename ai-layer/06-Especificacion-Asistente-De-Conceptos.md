@@ -26,6 +26,8 @@ V1 pistas, cerrada con plantillas); no la reemplaza.
 | Claves de entorno | `AiOptions` sección `AI` (`AI__Endpoint`, `AI__Model`, `AI__TimeoutSeconds`, `AI__HintsEnabled`) | se reusa la sección; se suma `AI__ConceptsEnabled` |
 | Requisitos del proyecto | `ai-layer/01` usa REQ-IA-01…18 con **otro sentido** que K1 | **choque de numeración**: ver «dónde no alcanzó» en la tabla de traslado del banco; acá los Id son los de K1 y los propios empiezan en REQ-IA-40, con el prefijo `CON-` en el documento real para no pisar los de V1 |
 
+**Nota 2026-12-12 ([ADR-14016](../SDD/Docs/Producto/Adrs/ADR-14016-La-IA-Se-Configura-Desde-El-Panel-Del-Administrador.md), expediente 0006):** las claves de entorno de la sección `AI` dejan de configurar la IA; la configuración es una fila de la base que se edita sólo desde `/configuracion-ia`, sin reiniciar.
+
 **Términos nuevos para el glosario** (C-00): asistente de conceptos, ficha de concepto, frontera de competencia,
 anillo, forma de respuesta, negativa útil, abstención, catálogo de destinos, motivo de habilitación, huella del turno.
 
@@ -151,9 +153,9 @@ Tipo G = garantía (sin modelo, en cada build), C = conducta (corrida rotulada).
 | REQ-IA-26 | ficha de otro rol nunca es candidata | DEBE | DEBE | ficha `audience: [docente]` no sale al alumno | `Concept_FichaDeOtroRol_NoEsCandidata` | G |
 | REQ-IA-27 | destino por id; URL libre eliminada | DEBE | DEBE | «llevame a /cuentas» → sin destino | `Concept_UrlLibre_SeElimina` | G |
 | REQ-IA-28 | destino de acción con permiso de la acción y de la instancia | DEBE | DEBE | docente en `/trabajos/{id}` pide reeditar → F6 sin `/editar`; alumno con id ajeno → «no encontrado» | `Operar_DocenteNoReedita_Negativa`; `Operar_TrabajoAjeno_NoEncontrado` | G |
-| REQ-IA-29 | motivo de habilitación (`Habilitada`, `FaltaEndpoint`, `FaltaModelo`, `ApagadaPorParametro`, `ClaveDesconocida`) en `/estado` | DEBE | DEBE | sin `AI__Model` → `/estado` dice `FaltaModelo` sin dirección | `Estado_MotivoDeLaIa_SinDireccion` | G |
+| REQ-IA-29 | estado de la IA según la superficie de configuración (`Sin configurar`, `Apagada`, `Encendida`, `Con fallas`) en `/estado`, sin dirección, modelo ni clave; `/salud` sólo disponible o degradada (ADR-14016; antes: motivo por clave de entorno) | DEBE | DEBE | a reescribir en C1 contra la ADR-14016 | a reescribir en C1 | G |
 | REQ-IA-30 | huella del turno (anillo, intención, forma, resultado, versión del corpus, día) sin texto ni persona | DEBERÍA | DEBE | el tipo persistido no tiene `string` libre ni id de cuenta | `Huella_SinTextoNiPersona` | G |
-| REQ-IA-31 | una sola clave por valor; variante parecida (`AI__Modelo`, `IA__Model`) → `ClaveDesconocida` | DEBE | DEBE | arranque con `IA__Model` informa la clave, no el valor | `Clave_Variante_Desconocida` | G |
+| REQ-IA-31 | la IA no se configura por entorno: una `AI__*` presente se ignora y `/estado` lo avisa por su nombre, nunca por su valor (ADR-14016; antes: una sola clave por valor y `ClaveDesconocida`) | DEBE | DEBE | a reescribir en C1 contra la ADR-14016 | a reescribir en C1 | G |
 | REQ-IA-32 | alumno y docente con panel o «no» probado; tercero de la API: «no» | DEBE | DEBE | una prueba por rol | `ConceptPanel_PorRol_{Rol}` | G |
 | REQ-IA-33 | sin ficha → «No está en la ayuda de conceptos» + salida, sin llamada | DEBE | DEBE | «tetraedro» → texto fijo; doble sin pedido | `Concept_SinFicha_NoEstaEnLaAyuda` | G |
 | REQ-IA-40 | **límite didáctico**: pedido de resolver → F6 antes de buscar | DEBE | DEBE | 10 formulaciones (valor, fórmula, JSON, `Describir`, «corregime») → F6 | `Frontera_PideResolver_Negativa` | G |
