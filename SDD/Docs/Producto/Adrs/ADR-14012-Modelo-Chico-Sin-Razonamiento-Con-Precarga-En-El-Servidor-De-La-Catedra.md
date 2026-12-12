@@ -3,7 +3,7 @@
 **Producto:** Fábrica de Geometría
 **Documento:** ADR-14012-Modelo-Chico-Sin-Razonamiento-Con-Precarga-En-El-Servidor-De-La-Catedra.md
 **Versión:** 1.1
-**Estado:** **Aceptada por la mesa** (expediente 0002, actuación 010), por delegación del Product Owner
+**Estado:** **Aceptada por la mesa** (expediente 0002, actuación 010), por delegación del Product Owner · **enmendada por [ADR-14016](ADR-14016-La-IA-Se-Configura-Desde-El-Panel-Del-Administrador.md)** (2026-12-12)
 **Fecha:** 2026-11-03
 **Autor:** Mesa de Geometría (relator y especialistas en evaluación de modelos, seguridad de LLM, didáctica y despliegue; agentes)
 **Nivel:** Producto

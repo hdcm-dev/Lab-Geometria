@@ -469,6 +469,8 @@ Es la aplicación directa de RA-03 y se verifica leyendo, no inspeccionando:
 | Validación visual de maqueta | Pendiente. `requiere_maqueta` es true y la Fase B2 corre después del audit de esta fase |
 | Línea de base emitida | Pendiente. `Linea-Base-Visual.md` y `Contrato-Datos-Maqueta.md` los emite AG-03M en la Fase B2 |
 
+**Nota 2026-12-12 ([ADR-14016](../../../Producto/Adrs/ADR-14016-La-IA-Se-Configura-Desde-El-Panel-Del-Administrador.md), expediente 0006):** la configuración de IA del administrador es la primera superficie de configuración ([`Wireframes-Configuracion-De-IA.md`](Wireframes-Configuracion-De-IA.md)).
+
 ## 10. Notas y supuestos
 
 - **La disposición de la vista de trabajo no se rediseña.** Viene decidida aguas arriba y probada en el aula: datos y texto a la izquierda, elemento de dibujo arriba y árbol abajo a la derecha. Este documento y su wireframe la **precisan** —qué pasa en pantalla angosta, qué pasa mientras carga, qué pasa si el texto no verifica— y no la cambian.

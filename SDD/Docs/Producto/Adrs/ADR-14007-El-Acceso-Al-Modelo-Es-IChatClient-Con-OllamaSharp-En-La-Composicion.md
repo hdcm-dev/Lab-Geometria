@@ -3,7 +3,7 @@
 **Producto:** Fábrica de Geometría
 **Documento:** ADR-14007-El-Acceso-Al-Modelo-Es-IChatClient-Con-OllamaSharp-En-La-Composicion.md
 **Versión:** 1.0
-**Estado:** **Aceptada por la mesa** (expediente 0002, actuación 007), por delegación del Product Owner (actuación 005)
+**Estado:** **Aceptada por la mesa** (expediente 0002, actuación 007), por delegación del Product Owner (actuación 005) · **enmendada por [ADR-14016](ADR-14016-La-IA-Se-Configura-Desde-El-Panel-Del-Administrador.md)** (2026-12-12)
 **Fecha:** 2026-11-02
 **Autor:** Mesa de construcción de la capa de IA
 **Nivel:** Producto
