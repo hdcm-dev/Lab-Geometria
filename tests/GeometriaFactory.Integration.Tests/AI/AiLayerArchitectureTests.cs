@@ -1,3 +1,4 @@
+using GeometriaFactory.Api.Composition;
 using System.Text.RegularExpressions;
 using GeometriaFactory.Application.Ports;
 using GeometriaFactory.Contracts.Service;
@@ -106,7 +107,8 @@ public sealed class AiLayerArchitectureTests : IDisposable
         using var scope = harness.Services.CreateScope();
 
         Assert.Null(scope.ServiceProvider.GetService<IChatClient>());
-        Assert.False(harness.Services.GetRequiredService<AiOptions>().HintsEnabled);
+        Assert.Null(harness.Services.GetRequiredService<AiRuntime>().Current.Client);
+        Assert.False(scope.ServiceProvider.GetRequiredService<AiOptions>().HintsEnabled);
 
         var result = await scope.ServiceProvider.GetRequiredService<IObservationHintWriter>().WriteAsync(
             new ObservationHintRequest(Domain.Values.FigureType.Cube, "Area", 36, DiscrepancyDirection.Below, 54));
@@ -116,31 +118,25 @@ public sealed class AiLayerArchitectureTests : IDisposable
         Assert.Equal(HintOrigin.Template, result.Hints.Origin);
     }
 
-    [Theory]
-    [InlineData("no-es-una-direccion", "un-modelo")]
-    [InlineData("ftp://localhost/", "un-modelo")]
-    [InlineData("http://localhost:11434", "")]
-    public void AnInvalidEndpointNeverBreaksTheStartAndRegistersNoClient(string endpoint, string model)
-    {
-        using var harness = new DataServiceHarness(_storePath, new Dictionary<string, string?>
-        {
-            ["AI:Endpoint"] = endpoint,
-            ["AI:Model"] = model,
-        });
-
-        Assert.Null(harness.Services.GetService<IChatClient>());
-    }
-
+    /// <summary>
+    /// `ADR-14016`, condición 3: el entorno ya no configura la IA. Con <c>AI__Endpoint</c> y <c>AI__Model</c>
+    /// válidos el laboratorio arranca «Sin configurar», sin cliente, y nombra las variables que ignora.
+    /// </summary>
     [Fact]
-    public void AValidEndpointRegistersTheClientWithoutCallingIt()
+    public void TheEnvironmentNoLongerConfiguresTheAi()
     {
         using var harness = new DataServiceHarness(_storePath, new Dictionary<string, string?>
         {
-            ["AI:Endpoint"] = "http://localhost:11434",
+            ["AI:Endpoint"] = "http://modelos.ej.test:11434",
             ["AI:Model"] = "modelo-de-ejemplo",
-        });
+        }, seedAi: false);
+        using var client = harness.CreateClient();
 
-        Assert.NotNull(harness.Services.GetService<IChatClient>());
+        var runtime = harness.Services.GetRequiredService<AiRuntime>();
+        Assert.Null(runtime.Current.Client);
+        Assert.Equal(AiSurfaceState.SinConfigurar, runtime.State);
+        Assert.Contains("AI__Endpoint", runtime.Ignored.Names);
+        Assert.Contains("AI__Model", runtime.Ignored.Names);
     }
 
     /// <summary>REQ-IA-10 · El cupo es el mismo objeto desde dos ámbitos: limita por instancia.</summary>

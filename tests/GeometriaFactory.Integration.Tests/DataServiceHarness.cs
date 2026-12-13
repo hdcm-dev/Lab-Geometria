@@ -1,5 +1,10 @@
+using System.Globalization;
 using GeometriaFactory.Api.Composition;
+using GeometriaFactory.Infrastructure.AI.Configuration;
+using GeometriaFactory.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace GeometriaFactory.Integration.Tests;
 
@@ -40,11 +45,72 @@ public class DataServiceHarness : WebApplicationFactory<TwoPhaseStartup>
     private readonly string _storePath;
     private readonly IReadOnlyDictionary<string, string?> _settings;
 
-    public DataServiceHarness(string storePath, IReadOnlyDictionary<string, string?>? settings = null)
+    private readonly AiConfigurationRow? _aiSeed;
+
+    /// <param name="seedAi">
+    /// <c>true</c> (por omisión): las llaves <c>AI:*</c> de <paramref name="settings"/> NO van a la configuración
+    /// sino a la fila de la base, que es donde vive la IA desde `ADR-14016` («las pruebas siembran la fila»).
+    /// <c>false</c>: van a la configuración tal cual, para probar que se ignoran.
+    /// </param>
+    public DataServiceHarness(string storePath, IReadOnlyDictionary<string, string?>? settings = null, bool seedAi = true)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(storePath);
         _storePath = storePath;
-        _settings = settings ?? new Dictionary<string, string?>();
+        settings ??= new Dictionary<string, string?>();
+        _aiSeed = seedAi ? SeedOf(settings) : null;
+        _settings = seedAi
+            ? settings.Where(pair => !pair.Key.StartsWith("AI:", StringComparison.OrdinalIgnoreCase)).ToDictionary()
+            : settings;
+    }
+
+    protected override IHost CreateHost(IHostBuilder builder)
+    {
+        var host = base.CreateHost(builder);
+
+        if (_aiSeed is not null)
+        {
+            using (var scope = host.Services.CreateScope())
+            {
+                var store = scope.ServiceProvider.GetRequiredService<GeometriaFactoryDbContext>();
+                store.AiConfiguration.RemoveRange(store.AiConfiguration);
+                store.AiConfiguration.Add(_aiSeed);
+                store.SaveChanges();
+            }
+
+            host.Services.GetRequiredService<AiRuntime>().ReloadAsync().GetAwaiter().GetResult();
+        }
+
+        return host;
+    }
+
+    /// <summary>La fila que equivale a las llaves <c>AI:*</c> que usaban las pruebas antes de `ADR-14016`.</summary>
+    private static AiConfigurationRow? SeedOf(IReadOnlyDictionary<string, string?> settings)
+    {
+        string? Get(string key) => settings.TryGetValue("AI:" + key, out var value) ? value : null;
+        bool On(string key) => string.Equals(Get(key), "true", StringComparison.OrdinalIgnoreCase);
+
+        if (!settings.Keys.Any(key => key.StartsWith("AI:", StringComparison.OrdinalIgnoreCase)))
+        {
+            return null;
+        }
+
+        var endpoint = Get("Endpoint") ?? string.Empty;
+        var model = Get("Model") ?? string.Empty;
+        var hasModel = endpoint.Length > 0 && model.Length > 0;
+
+        return new AiConfigurationRow
+        {
+            Endpoint = endpoint,
+            Model = model,
+            Location = ServerLocation.RedDelLaboratorio,
+            Enabled = hasModel,
+            Hints = !On("HintsEnabled") ? HintsMode.NoSeOfrecen : hasModel ? HintsMode.RedactadasPorIa : HintsMode.Generales,
+            Concepts = On("ConceptsModelWriter") ? ConceptsMode.RedactaLaIa : On("ConceptsEnabled") ? ConceptsMode.Fichas : ConceptsMode.NoSeOfrece,
+            TimeoutSeconds = double.TryParse(Get("TimeoutSeconds"), NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds) ? seconds : 8,
+            MaxObservations = int.TryParse(Get("MaxObservations"), CultureInfo.InvariantCulture, out var max) ? max : 5,
+            KeepAlive = Get("KeepAlive") ?? "30m",
+            UpdatedAt = DateTimeOffset.UtcNow,
+        };
     }
 
     protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)

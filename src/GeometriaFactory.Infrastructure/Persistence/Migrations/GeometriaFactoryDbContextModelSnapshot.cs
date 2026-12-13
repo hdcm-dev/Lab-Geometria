@@ -242,6 +242,142 @@ namespace GeometriaFactory.Infrastructure.Persistence.Migrations
                     b.ToTable("Work", (string)null);
                 });
 
+            modelBuilder.Entity("GeometriaFactory.Infrastructure.AI.Configuration.AiConfigurationChangeRow", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("Id");
+
+                    b.Property<Guid?>("AccountId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("CuentaId");
+
+                    b.Property<string>("After")
+                        .HasMaxLength(512)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("Despues");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("Cuando");
+
+                    b.Property<string>("Before")
+                        .HasMaxLength(512)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("Antes");
+
+                    b.Property<string>("Field")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("Campo");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("CambioDeConfiguracionDeIa", (string)null);
+                });
+
+            modelBuilder.Entity("GeometriaFactory.Infrastructure.AI.Configuration.AiConfigurationRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("Id");
+
+                    b.Property<string>("Concepts")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("Conceptos");
+
+                    b.Property<DateTimeOffset?>("ConnectionCheckedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("ConexionVerificadaEl");
+
+                    b.Property<string>("ConnectionResult")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("ResultadoDeConexion");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("Encendida");
+
+                    b.Property<string>("EncryptedKey")
+                        .HasMaxLength(4096)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("ClaveCifrada");
+
+                    b.Property<string>("Endpoint")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("Direccion");
+
+                    b.Property<string>("Hints")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("Pistas");
+
+                    b.Property<string>("KeepAlive")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("Permanencia");
+
+                    b.Property<string>("KeyFingerprint")
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("HuellaDeLaLlave");
+
+                    b.Property<DateTimeOffset?>("KeySavedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("ClaveCargadaEl");
+
+                    b.Property<string>("Location")
+                        .HasMaxLength(24)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("DondeCorre");
+
+                    b.Property<int>("MaxObservations")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("MaxObservaciones");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("Modelo");
+
+                    b.Property<DateTimeOffset?>("ModelCheckedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("ModeloVerificadoEl");
+
+                    b.Property<string>("ModelResult")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("ResultadoDelModelo");
+
+                    b.Property<string>("ServerKind")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("TipoDeServidor");
+
+                    b.Property<double>("TimeoutSeconds")
+                        .HasColumnType("REAL")
+                        .HasColumnName("TiempoSegundos");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("ActualizadaEl");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ConfiguracionDeIa", (string)null);
+                });
+
             modelBuilder.Entity("GeometriaFactory.Infrastructure.Persistence.ConceptTraceRow", b =>
                 {
                     b.Property<long>("Id")

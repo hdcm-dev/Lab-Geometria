@@ -4,6 +4,7 @@ using GeometriaFactory.Application.Works;
 using GeometriaFactory.Application.Ports;
 using GeometriaFactory.Application.Concepts;
 using GeometriaFactory.Infrastructure.AI;
+using GeometriaFactory.Infrastructure.AI.Configuration;
 using GeometriaFactory.Infrastructure.Concepts;
 using GeometriaFactory.Infrastructure.Figures;
 using GeometriaFactory.Infrastructure.Persistence;
@@ -246,117 +247,104 @@ public static class CompositionRoot
     }
 
     /// <summary>
-    /// La capa de IA de V1 (expediente 0002, `ADR-14007`, decisión D-FLAG). **Apagada por omisión.**
+    /// La capa de IA (expediente 0002; `ADR-14016`). **Sin IA al arrancar y sin reiniciar nunca.**
     /// </summary>
     /// <remarks>
     /// <para>
-    /// EL CLIENTE DEL MODELO SÓLO SE REGISTRA CON UNA DIRECCIÓN VÁLIDA Y UN MODELO. Sin
-    /// <c>AI:Endpoint</c> —que es el caso de `appsettings.json`, de `deploy/compose.yaml` y de los
-    /// `Dockerfile`— no hay <see cref="IChatClient"/>, el redactor devuelve la plantilla desde el
-    /// arranque y la Web, con <c>AI:HintsEnabled</c> en <c>false</c>, no pide nada (REQ-IA-15).
+    /// LA CONFIGURACIÓN ES UNA FILA DE LA BASE, NO EL ENTORNO (`ADR-14016`, condiciones 1 a 3). <see cref="AiRuntime"/>
+    /// la lee al arrancar y cada vez que el panel la cambia, y publica una foto con el cliente ya armado. Los
+    /// redactores se arman por pedido con esa foto: el cambio de proveedor o de modelo rige desde el pedido
+    /// siguiente.
     /// </para>
     /// <para>
-    /// EL ARRANQUE NUNCA FALLA POR ESTA SECCIÓN, a diferencia de la clave de firma: sin la clave la
-    /// pieza no puede cumplir su función; sin modelo la cumple entera, con plantillas.
-    /// </para>
-    /// <para>
-    /// UNA DIRECCIÓN INVÁLIDA SE AVISA SIN EL VALOR: el aviso nombra la llave, nunca lo que traía.
+    /// LAS <c>AI__*</c> SE IGNORAN Y SE NOMBRAN: <see cref="IgnoredAiSettings"/> las lista para el panel y el
+    /// aviso de arranque, sin el valor.
     /// </para>
     /// </remarks>
     private static void AddAiLayer(IServiceCollection services, IConfiguration configuration)
     {
-        var ai = new AiOptions();
-        configuration.GetSection(AiOptions.SectionName).Bind(ai);
-        services.AddSingleton(ai);
+        var secrets = new AiSecretOptions();
+        configuration.GetSection(AiSecretOptions.SectionName).Bind(secrets);
+        var protector = new AiKeyProtector(secrets);
+        services.AddSingleton(protector);
+
+        if (!protector.IsAvailable && !string.IsNullOrWhiteSpace(secrets.EncryptionKey))
+        {
+            Console.Error.WriteLine(
+                $"'{AiSecretOptions.SectionName}:{nameof(AiSecretOptions.EncryptionKey)}' tiene menos de " +
+                $"{AiSecretOptions.MinimumKeySizeInBytes} bytes. No se podrá guardar la clave de un servidor de modelos.");
+        }
+
+        var ignored = IgnoredAiSettings.From(configuration);
+        services.AddSingleton(ignored);
+
+        if (ignored.Names.Count > 0)
+        {
+            // EL NOMBRE, NUNCA EL VALOR (`ADR-14016`, condición 6).
+            Console.Error.WriteLine(
+                $"La IA se configura desde el panel del administrador; se ignoran: {string.Join(", ", ignored.Names)}.");
+        }
 
         // EL CUPO ES SINGLETON: uno por instancia, no uno por petición (REQ-IA-10, D-CUPO).
         services.AddSingleton<HintConcurrencyGate>();
-
-        if (ModelEndpointOf(ai) is { } endpoint)
-        {
-            services.AddSingleton<IChatClient>(_ => OllamaRequestDefaults.CreateChatClient(ai, endpoint));
-
-            // PRECARGA: sólo existe si hay cliente de modelo (REQ-IA-17).
-            services.AddHostedService<ModelWarmupHostedService>();
-
-            if (OllamaRequestDefaults.HasInvalidKeepAlive(ai))
-            {
-                Console.Error.WriteLine(
-                    $"La sección '{AiOptions.SectionName}' trae '{nameof(AiOptions.KeepAlive)}' sin forma de " +
-                    $"duración. Se usa '{AiOptions.DefaultKeepAlive}'.");
-            }
-        }
-        else if (!string.IsNullOrWhiteSpace(ai.Endpoint))
-        {
-            Console.Error.WriteLine(
-                $"La sección '{AiOptions.SectionName}' trae '{nameof(AiOptions.Endpoint)}' sin forma de " +
-                "dirección absoluta http o https, o sin 'Model'. La capa de IA queda apagada y las " +
-                "pistas salen de plantilla.");
-        }
+        services.AddSingleton<IModelClientFactory, ModelClientFactory>();
+        services.AddSingleton<AiRuntime>();
+        services.AddScoped(provider => provider.GetRequiredService<AiRuntime>().Current);
+        services.AddScoped(provider => provider.GetRequiredService<AiSnapshot>().Options);
 
         // EL CONTENIDO DE LOS MENSAJES SÓLO VA A LA TRAZA EN DESARROLLO (REQ-IA-11).
-        services.AddScoped<IObservationHintWriter>(provider => new ModelObservationHintWriter(
-            provider.GetService<IChatClient>(),
-            provider.GetRequiredService<HintConcurrencyGate>(),
-            ai,
-            provider.GetRequiredService<ILogger<ModelObservationHintWriter>>(),
-            provider.GetRequiredService<IHostEnvironment>().IsDevelopment()));
+        services.AddScoped<IObservationHintWriter>(provider =>
+        {
+            var snapshot = provider.GetRequiredService<AiSnapshot>();
+            return new ModelObservationHintWriter(
+                snapshot.HintsClient,
+                provider.GetRequiredService<HintConcurrencyGate>(),
+                snapshot.Options,
+                provider.GetRequiredService<ILogger<ModelObservationHintWriter>>(),
+                provider.GetRequiredService<IHostEnvironment>().IsDevelopment());
+        });
 
         services.AddScoped(provider => new ExplainObservationsUseCase(
             provider.GetRequiredService<IFigureValidator>(),
             provider.GetRequiredService<IObservationHintWriter>(),
-            ai.MaxObservations));
+            provider.GetRequiredService<AiSnapshot>().Options.MaxObservations));
 
-        AddConceptAssistant(services, configuration, ai);
+        AddConceptAssistant(services);
     }
 
     /// <summary>
-    /// El asistente de conceptos. LA REDACCIÓN CON MODELO SÓLO SE REGISTRA SI SE PIDIÓ Y HAY CLIENTE: sin
-    /// eso, el caso de uso contesta con la ficha y, si se pidió, dice qué clave falta (F8).
+    /// El asistente de conceptos. LA REDACCIÓN CON MODELO SÓLO SE ARMA SI SE PIDIÓ Y HAY CLIENTE: sin eso, el
+    /// caso de uso contesta con la ficha y, si se pidió, dice qué falta configurar en el panel (F8).
     /// </summary>
-    private static void AddConceptAssistant(IServiceCollection services, IConfiguration configuration, AiOptions ai)
+    private static void AddConceptAssistant(IServiceCollection services)
     {
-        var enablement = AiEnablement.Evaluate(
-            ai,
-            configuration.GetSection(AiOptions.SectionName).GetChildren().Select(child => child.Key),
-            configuration.GetChildren().Select(child => child.Key));
-        services.AddSingleton(enablement);
-
-        if (enablement.Reason == AiEnablementReason.ClaveDesconocida)
-        {
-            // LA CLAVE, NUNCA EL VALOR (K2 R6).
-            Console.Error.WriteLine($"La configuración trae '{enablement.Key}', que el producto no lee.");
-        }
-
         services.AddSingleton<IConceptCorpus, DocsAsCodeConceptCorpus>();
         services.AddScoped<IConceptTraceStore, EfCoreConceptTraceStore>();
 
-        var missingKey = enablement.Reason is AiEnablementReason.Habilitada ? null : enablement.Key;
-        services.AddSingleton(new ConceptWriterSettings(ai.ConceptsModelWriter, missingKey, ai.HintsEnabled));
+        services.AddScoped(provider =>
+        {
+            var snapshot = provider.GetRequiredService<AiSnapshot>();
+            return new ConceptWriterSettings(snapshot.ConceptsModelRequested, snapshot.MissingForConcepts, snapshot.HintsOffered);
+        });
 
-        services.AddScoped(provider => new AskConceptUseCase(
-            provider.GetRequiredService<IConceptCorpus>(),
-            provider.GetRequiredService<IWorkRepository>(),
-            provider.GetRequiredService<IConceptTraceStore>(),
-            // EL CLIENTE EXISTE SÓLO CON DIRECCIÓN Y MODELO (o el doble de las pruebas): mismo criterio
-            // que el redactor de pistas.
-            ai.ConceptsModelWriter && provider.GetService<IChatClient>() is { } chatClient
-                ? new ModelConceptAnswerWriter(
-                    chatClient,
-                    provider.GetRequiredService<HintConcurrencyGate>(),
-                    ai,
-                    provider.GetRequiredService<ILogger<ModelConceptAnswerWriter>>())
-                : null,
-            provider.GetRequiredService<ConceptWriterSettings>(),
-            provider.GetRequiredService<ISystemClock>(),
-            provider.GetRequiredService<IAccountRepository>()));
+        services.AddScoped(provider =>
+        {
+            var snapshot = provider.GetRequiredService<AiSnapshot>();
+
+            return new AskConceptUseCase(
+                provider.GetRequiredService<IConceptCorpus>(),
+                provider.GetRequiredService<IWorkRepository>(),
+                provider.GetRequiredService<IConceptTraceStore>(),
+                snapshot.ConceptsModelRequested && snapshot.ConceptsClient is { } chatClient
+                    ? new ModelConceptAnswerWriter(
+                        chatClient,
+                        provider.GetRequiredService<HintConcurrencyGate>(),
+                        snapshot.Options,
+                        provider.GetRequiredService<ILogger<ModelConceptAnswerWriter>>())
+                    : null,
+                provider.GetRequiredService<ConceptWriterSettings>(),
+                provider.GetRequiredService<ISystemClock>(),
+                provider.GetRequiredService<IAccountRepository>());
+        });
     }
-
-    /// <summary>La dirección del servidor de modelos, sólo si es absoluta http o https y hay modelo.</summary>
-    private static Uri? ModelEndpointOf(AiOptions ai) =>
-        !string.IsNullOrWhiteSpace(ai.Model)
-        && Uri.TryCreate(ai.Endpoint, UriKind.Absolute, out var uri)
-        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
-            ? uri
-            : null;
 }

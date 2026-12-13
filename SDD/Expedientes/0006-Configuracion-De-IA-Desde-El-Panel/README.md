@@ -19,6 +19,7 @@ El cambio de ADR sigue la forma de IA.SDD 13.24, por referencia: este repositori
 | N.º | Fecha | Qué |
 |---|---|---|
 | [001](actuaciones/001-resolucion-adr-14016-y-ajustes.md) | 2026-12-12 | ADR-14016 propuesta y ajustes de los documentos que fijaban la IA por entorno |
+| [002](actuaciones/002-servicio-c1.md) | 2026-12-13 | C1: servicio del panel (fila en la base, clave cifrada, cliente en caliente, endpoints del administrador, falla con aviso) |
 
 ## Lo que sigue
 

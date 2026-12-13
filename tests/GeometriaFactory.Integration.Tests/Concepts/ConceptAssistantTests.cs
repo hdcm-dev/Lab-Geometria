@@ -365,7 +365,7 @@ public sealed class ConceptAssistantTests : IDisposable
 
         Assert.Equal("AiOff", answer.Form);
         Assert.Equal(answer.Card!.Text, answer.Text);
-        Assert.Equal(ConceptTexts.AiOff("AI__Endpoint"), answer.Note);
+        Assert.Equal(ConceptTexts.AiOff("el servidor de modelos"), answer.Note);
     }
 
     /// <summary>REQ-IA-16 · el modelo que falla o no contesta a tiempo deja la ficha.</summary>
@@ -426,54 +426,25 @@ public sealed class ConceptAssistantTests : IDisposable
         Assert.True(AiOptions.DefaultTimeoutSeconds < GeometriaFactory.Web.Integration.DataServiceClient.RequestTimeout.TotalSeconds);
     }
 
-    /// <summary>Criterio 12 · REQ-IA-29: `/salud` dice el motivo con la clave, nunca la dirección.</summary>
-    [Fact]
-    public async Task Estado_MotivoDeLaIa_SinDireccion()
+    /// <summary>
+    /// `ADR-14016`, condición 6: `/salud` es anónimo y dice sólo «disponible» o «degradada»: ni dirección, ni
+    /// modelo, ni motivo, ni el valor de una <c>AI__*</c> que se ignora.
+    /// </summary>
+    [Theory]
+    [InlineData("AI:Endpoint", "http://modelos.ej.test:11434")]
+    [InlineData("AI:Modelo", "valor-que-no-debe-verse")]
+    [InlineData("IA:Model", "valor-que-no-debe-verse")]
+    public async Task Salud_SoloDisponibleODegradada(string key, string value)
     {
-        using var harness = new AiDataServiceHarness(_storePath, settings: new Dictionary<string, string?>
-        {
-            ["AI:ConceptsEnabled"] = "true",
-            ["AI:Endpoint"] = "http://localhost:11434",
-        });
+        using var harness = new AiDataServiceHarness(_storePath, settings: new Dictionary<string, string?> { [key] = value }, seedAi: false);
         using var client = harness.CreateClient();
 
         var raw = await client.GetStringAsync("/salud");
         var health = System.Text.Json.JsonSerializer.Deserialize<ServiceHealth>(raw, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
 
-        Assert.Equal("FaltaModelo (AI__Model)", health!.AssistantAi);
-        Assert.DoesNotContain("localhost", raw, StringComparison.Ordinal);
+        Assert.Equal("degradada", health!.AssistantAi);
+        Assert.DoesNotContain(value, raw, StringComparison.Ordinal);
         Assert.DoesNotContain("11434", raw, StringComparison.Ordinal);
-    }
-
-    /// <summary>`/salud` con la capacidad apagada (el valor por omisión).</summary>
-    [Fact]
-    public async Task Estado_PorOmision_ApagadaPorParametro()
-    {
-        using var harness = new AiDataServiceHarness(_storePath);
-        using var client = harness.CreateClient();
-
-        var health = await client.GetFromJsonAsync<ServiceHealth>("/salud");
-
-        Assert.Equal("ApagadaPorParametro (AI__ConceptsEnabled)", health!.AssistantAi);
-    }
-
-    /// <summary>Criterio 12 · REQ-IA-31: la variante parecida se informa por su clave, nunca por su valor.</summary>
-    [Theory]
-    [InlineData("AI:Modelo", "ClaveDesconocida (AI__Modelo)")]
-    [InlineData("IA:Model", "ClaveDesconocida (IA__…)")]
-    public async Task Clave_Variante_Desconocida(string key, string expected)
-    {
-        using var harness = new AiDataServiceHarness(_storePath, settings: new Dictionary<string, string?>
-        {
-            ["AI:ConceptsEnabled"] = "true",
-            [key] = "valor-que-no-debe-verse",
-        });
-        using var client = harness.CreateClient();
-
-        var raw = await client.GetStringAsync("/salud");
-
-        Assert.Contains(expected, raw, StringComparison.Ordinal);
-        Assert.DoesNotContain("valor-que-no-debe-verse", raw, StringComparison.Ordinal);
     }
 
     /// <summary>Criterio 13 · REQ-IA-17: apagado, el punto no existe y no queda huella.</summary>

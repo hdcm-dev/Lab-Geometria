@@ -32,6 +32,9 @@ if (!EF.IsDesignTime)
     try
     {
         await startup.PrepareStoreAsync(app.Lifetime.ApplicationStopping);
+
+        // LA IA SE LEE DE LA BASE YA PREPARADA (`ADR-14016`): sin fila, el laboratorio arranca sin IA.
+        await app.Services.GetRequiredService<AiRuntime>().ReloadAsync(app.Lifetime.ApplicationStopping);
     }
     catch (InvalidOperationException noSePudoPreparar)
     {
@@ -121,6 +124,7 @@ contrato.MapAccountEndpoints();
 contrato.MapCommissionAccountEndpoints();
 contrato.MapWorkEndpoints();
 contrato.MapConceptEndpoints();
+contrato.MapAiConfigurationEndpoints();
 
 await app.RunAsync();
 
