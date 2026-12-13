@@ -45,12 +45,6 @@ public sealed class ConfigurationKeysManifestTests
         return keys;
     }
 
-    private static SortedSet<string> AppSettingsAiKeys(string piece)
-    {
-        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(Root.Value, "src", piece, "appsettings.json")));
-        return new(doc.RootElement.GetProperty("AI").EnumerateObject().Select(p => p.Name), StringComparer.Ordinal);
-    }
-
     private static SortedSet<string> ManifestKeys(string piece)
     {
         using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(Root.Value, "deploy", "manifiesto-claves-ia.json")));
@@ -75,13 +69,13 @@ public sealed class ConfigurationKeysManifestTests
     }
 
     [Fact]
-    public void Claves_Web_EnAppsettingsYEnElManifiesto()
+    public void Claves_Web_NingunaDeIa()
     {
-        var code = WebKeys();
-        Assert.Contains("ConceptsEnabled", code);
-        Assert.Contains("HintsEnabled", code);
-        Assert.Equal(code, AppSettingsAiKeys("GeometriaFactory.Web"));
-        Assert.Equal(code, ManifestKeys("web"));
+        // ADR-14016, C2: la pieza pública trae del servicio qué funciones se ofrecen (`GET /v1/ia/funciones`).
+        Assert.Empty(WebKeys());
+        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(Root.Value, "src", "GeometriaFactory.Web", "appsettings.json")));
+        Assert.False(doc.RootElement.TryGetProperty("AI", out _));
+        Assert.Empty(ManifestKeys("web"));
     }
 
     /// <summary>Fusionar no es encender, y la dirección no viaja en el repo: los valores por omisión lo dicen.</summary>

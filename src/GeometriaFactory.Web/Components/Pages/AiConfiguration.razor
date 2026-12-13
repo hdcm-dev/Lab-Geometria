@@ -1,0 +1,796 @@
+@page "/configuracion-ia"
+@layout WorkShell
+@inject DataServiceClient DataService
+@inject SessionState Session
+@inject NavigationManager Navigation
+@using System.Globalization
+@using GeometriaFactory.Contracts.Ai
+
+@* `Configuracion-De-IA` — ADR-14016, expediente 0006, fase C2.
+   Ruta: `/configuracion-ia`. Shell: trabajo. Tercer destino de la barra del administrador.
+   Wireframe: `SDD/Docs/Unidades-Entrega/GeometriaFactory-Web/03-UX-UI-DX/Wireframes-Configuracion-De-IA.md`.
+   Conocimiento: `Conocimiento-Paneles-De-Configuracion-De-Servicios.md` (K1).
+
+   MISMA FORMA QUE `Panel-De-Cuentas`, Y POR EL MISMO MOTIVO: render estático de servidor, UN FORMULARIO POR
+   BLOQUE con su testigo de antifalsificación y envío por petición. Son escrituras del administrador. Los
+   diálogos se abren por la dirección y los confina el guion acotado (`data-gf-dialog`); el guion no origina
+   ninguna petición (RA-01).
+
+   LA CLAVE DEL SERVIDOR SE ESCRIBE Y NO VUELVE. Es el inverso exacto de la provisoria de `Panel-De-Cuentas`,
+   que se muestra una vez y no se guarda: ésta se guarda y no se muestra nunca. El campo nace vacío en todas
+   las respuestas, ningún mensaje la repite y esta pieza no la guarda: viaja una vez, en el cuerpo del
+   guardado, hacia el servicio de datos, que la cifra.
+
+   EL ESTADO SE PINTA CON LO QUE DEVOLVIÓ EL SERVICIO (wireframe §4.1): la insignia, el interruptor que se
+   ofrece y los renglones de resultado salen de la vista que el servicio devuelve después de cada acto.
+
+   LOS RECOMENDADOS SON LOS DE LA DECISIÓN 16 DE LA SESIÓN (regla 9): pistas «Generales del laboratorio»; el
+   modelo marcado sólo por tamaño y tiempo; la redacción de conceptos sin marca, con su dato. Cada uno lleva
+   su medición y su fecha. «Recomendado» sin medición sería una opinión con marca (wireframe §7).
+
+   FUERA DE ESTA FASE, Y ESCRITO PARA QUE NO SE LEA COMO OLVIDO: la variante «servicio externo» de Funciones
+   (wireframe §2.10) espera la pregunta 9 del Product Owner. Mientras tanto, con un servidor fuera de la red
+   del laboratorio esta pantalla no ofrece encender la IA ni la redacción de conceptos con IA. La verificación
+   del modelo es SÍNCRONA (el servicio de la C1 contesta al terminar la precarga), en lugar de la consulta
+   asíncrona del §4.3. *@
+
+<PageTitle>Configuración de IA</PageTitle>
+
+<div class="gf-page-header gf-mt-5">
+    <div>
+        <h1>Configuración de IA</h1>
+        <p class="gf-subtitle">Elegí qué ofrece el laboratorio y con qué servidor de modelos.</p>
+    </div>
+</div>
+
+@if (!Session.IsOpen)
+{
+    <p class="gf-banner gf-banner--info gf-width-medium" role="status">
+        Para configurar la IA del laboratorio tenés que estar dentro del laboratorio.
+        <a href="/ingreso">Ir a ingresar</a>.
+    </p>
+}
+else if (_view is not { } view)
+{
+    @* «Indisponible»: NUNCA la configuración vieja. *@
+    <section class="gf-unavailable-notice" role="alert" aria-labelledby="ai-unavailable-heading">
+        <h2 id="ai-unavailable-heading"><Icon Name="Alert" SizeClass="gf-icon--20" />Ahora no podemos traer la configuración de IA</h2>
+        <p>
+            El laboratorio está en pie, pero no está pudiendo llegar a tus datos en este momento.
+            Probá de nuevo en un rato.
+        </p>
+        <a class="gf-btn gf-btn--secondary gf-mt-3" href="/configuracion-ia">Reintentar traer la configuración de IA</a>
+    </section>
+}
+else
+{
+    @if (view.VariablesIgnoradas.Count > 0)
+    {
+        <p class="gf-banner gf-banner--info gf-width-wide" role="status" data-gf-ai-ignored>
+            El despliegue trae valores de IA en su configuración. El laboratorio ya no los lee: la IA se configura acá.
+        </p>
+    }
+
+    @* ---- Diálogo de encendido: sólo cuando falta verificar o la verificación falló (§4.4) ---------- *@
+    @if (Confirming && SwitchNeedsConfirmation(view))
+    {
+        <dialog class="gf-dialog" open aria-labelledby="ai-switch-heading" data-gf-dialog>
+            <h2 id="ai-switch-heading">Encender la IA</h2>
+            <p class="gf-banner gf-banner--warning">
+                @UnverifiedReason(view). Si el servidor no responde, cada alumno espera hasta
+                @Seconds(view.TiempoSegundos) s y recibe la pista general.
+            </p>
+            <form method="post" @formname="ai-switch-confirmed" @onsubmit="() => SwitchAsync(true)"
+                  data-gf-pending="Encendiendo la IA">
+                <AntiforgeryToken />
+                <div class="gf-footer-actions">
+                    <a class="gf-btn gf-btn--secondary" href="/configuracion-ia" data-gf-dialog-dismiss>Cancelar</a>
+                    <button type="submit" class="gf-btn gf-btn--primary">Encender la IA</button>
+                </div>
+            </form>
+        </dialog>
+    }
+
+    @* ---- Diálogo de quitar la clave ------------------------------------------------------------- *@
+    @if (RemovingKey && view.TieneClave)
+    {
+        <dialog class="gf-dialog" open aria-labelledby="ai-key-heading" data-gf-dialog>
+            <h2 id="ai-key-heading">Quitar la clave del servidor</h2>
+            <p>La clave guardada se borra. Si el servidor la pide, vas a tener que escribirla de nuevo.</p>
+            <p class="gf-banner gf-banner--info">El resto de la configuración se conserva.</p>
+            <form method="post" @formname="ai-key-removal" @onsubmit="RemoveKeyAsync"
+                  data-gf-pending="Quitando la clave">
+                <AntiforgeryToken />
+                <div class="gf-footer-actions">
+                    <a class="gf-btn gf-btn--secondary" href="/configuracion-ia" data-gf-dialog-dismiss>Cancelar</a>
+                    <button type="submit" class="gf-btn gf-btn--primary">Quitar la clave</button>
+                </div>
+            </form>
+        </dialog>
+    }
+
+    @* ---- 1. La IA del laboratorio --------------------------------------------------------------- *@
+    @* Primer bloque porque es a donde lleva el aviso de falla del armazón. *@
+    <section class="gf-card gf-width-wide" id="estado-de-la-ia" aria-labelledby="ai-state-heading">
+        <div class="gf-row-card-header">
+            <h2 id="ai-state-heading">La IA del laboratorio</h2>
+            <span class="gf-badge @BadgeClassOf(view)" data-gf-ai-state="@view.Estado">@BadgeOf(view)</span>
+        </div>
+        @BannerFor("interruptor")
+        <p class="gf-mt-2">@StateText(view)</p>
+        @if (FailureText(view) is { } failure)
+        {
+            <p class="gf-banner gf-banner--warning gf-mt-3" role="status">@failure</p>
+        }
+
+        @if (IsOn(view))
+        {
+            <form method="post" @formname="ai-switch-off" @onsubmit="() => SwitchAsync(false)"
+                  data-gf-pending="Apagando la IA" class="gf-mt-4">
+                <AntiforgeryToken />
+                <button type="submit" class="gf-btn gf-btn--secondary">Apagar la IA</button>
+            </form>
+            @* Aviso de conservación: informativo y no de atención, como el del reseteo de `Panel-De-Cuentas`. *@
+            <p class="gf-banner gf-banner--info gf-mt-3">Apagarla no borra nada: la configuración queda guardada.</p>
+        }
+        else if (view.Estado == "Apagada" && IsExternal(view))
+        {
+            <p class="gf-caption gf-mt-3">
+                El servidor de modelos está fuera de la red del laboratorio. Encender la IA hacia un servicio
+                externo todavía no está disponible en esta pantalla.
+            </p>
+        }
+        else if (view.Estado == "Apagada" && SwitchNeedsConfirmation(view))
+        {
+            <a class="gf-btn gf-btn--primary gf-mt-4" href="/configuracion-ia?encender=confirmar">Encender la IA</a>
+        }
+        else if (view.Estado == "Apagada")
+        {
+            <form method="post" @formname="ai-switch-on" @onsubmit="() => SwitchAsync(true)"
+                  data-gf-pending="Encendiendo la IA" class="gf-mt-4">
+                <AntiforgeryToken />
+                <button type="submit" class="gf-btn gf-btn--primary">Encender la IA</button>
+            </form>
+        }
+    </section>
+
+    @* ---- 2. Funciones --------------------------------------------------------------------------- *@
+    <section class="gf-card gf-width-wide" aria-labelledby="ai-functions-heading">
+        <h2 id="ai-functions-heading">Funciones</h2>
+        @BannerFor("funciones")
+        <form method="post" @formname="ai-functions" @onsubmit="SaveFunctionsAsync" data-gf-pending="Guardando las funciones">
+            <AntiforgeryToken />
+            <div class="gf-field">
+                <label for="ai-hints">Pistas</label>
+                <select class="gf-select" id="ai-hints" name="Functions.Pistas" aria-describedby="ai-hints-measured">
+                    @foreach (var (value, label) in HintsOptions)
+                    {
+                        @if (value != "RedactadasPorIa" || HasServerAndModel(view))
+                        {
+                            <option value="@value" selected="@(value == FunctionsShown(view).Pistas)">@label</option>
+                        }
+                    }
+                </select>
+                <span class="gf-requirement" id="ai-hints-measured">
+                    Recomendado: «Generales del laboratorio». Medido el 03/11/2026: resultaron más útiles que las
+                    redactadas por los modelos probados.
+                </span>
+            </div>
+            <div class="gf-field">
+                <label for="ai-concepts">Asistente de conceptos</label>
+                <select class="gf-select" id="ai-concepts" name="Functions.Conceptos" aria-describedby="ai-concepts-measured">
+                    @foreach (var (value, label) in ConceptsOptions)
+                    {
+                        @if (value != "RedactaLaIa" || (HasServerAndModel(view) && !IsExternal(view)))
+                        {
+                            <option value="@value" selected="@(value == FunctionsShown(view).Conceptos)">@label</option>
+                        }
+                    }
+                </select>
+                @* SIN MARCA «Recomendado», CON SU DATO: respondió bien y nadie la leyó todavía como docente. *@
+                <span class="gf-requirement" id="ai-concepts-measured">
+                    La redacción con IA respondió bien en 24 de 24 pruebas (11/11/2026) y todavía no tiene lectura docente.
+                    @if (!HasServerAndModel(view))
+                    {
+                        <text> Para que redacte la IA, primero guardá un servidor de modelos y un modelo.</text>
+                    }
+                </span>
+            </div>
+            <div class="gf-footer-actions">
+                <a href="/configuracion-ia?recomendados=funciones">Usar los recomendados</a>
+                <button type="submit" class="gf-btn gf-btn--primary">Guardar las funciones</button>
+            </div>
+        </form>
+    </section>
+
+    @* ---- 3. Servidor de modelos ----------------------------------------------------------------- *@
+    <section class="gf-card gf-width-wide" aria-labelledby="ai-server-heading">
+        <h2 id="ai-server-heading">Servidor de modelos</h2>
+        @BannerFor("servidor")
+        @if (IsOn(view))
+        {
+            <p class="gf-banner gf-banner--warning">
+                La IA está encendida. Al guardar, los pedidos siguientes van al servidor nuevo. Si no responde, los
+                alumnos reciben la pista general hasta que lo corrijas.
+            </p>
+        }
+        <form method="post" @formname="ai-server" @onsubmit="SaveServerAsync" data-gf-pending="Guardando el servidor">
+            <AntiforgeryToken />
+            @* UN SOLO TIPO SE LEE COMO TEXTO (wireframe §3): el selector es de la variante de §2.10. *@
+            <input type="hidden" name="Server.TipoDeServidor" value="@ServerKindOf(view)" />
+            <p>Tipo de servidor: @KindLabel(ServerKindOf(view))</p>
+            <div class="gf-field @(_invalid.Contains("Direccion") ? "gf-field--error" : null)">
+                <label for="ai-address">Dirección</label>
+                <input class="gf-input" id="ai-address" name="Server.Direccion" type="url" autocomplete="off"
+                       spellcheck="false" value="@(ServerForm.Direccion ?? view.Direccion)"
+                       aria-describedby="@(view.TieneClave ? "ai-address-requirement ai-address-key" : "ai-address-requirement")"
+                       aria-invalid="@(_invalid.Contains("Direccion") ? "true" : null)" />
+                <span class="gf-requirement" id="ai-address-requirement">
+                    Con http o https, sin usuario y sin ruta: la ruta la pone el laboratorio.
+                </span>
+                @if (view.TieneClave)
+                {
+                    <span class="gf-requirement" id="ai-address-key">
+                        Si cambiás la dirección, la clave del servidor guardada se borra: una clave no se manda a un
+                        servidor distinto del que la recibió.
+                    </span>
+                }
+            </div>
+            @if (view.DondeCorre is { } location)
+            {
+                <p class="gf-caption">Dónde corre: @(location == "ServicioExterno" ? "servicio externo" : "servidor propio")</p>
+            }
+            <div class="gf-field">
+                <div class="gf-row-card-header">
+                    <label for="ai-key">Clave del servidor (opcional)</label>
+                    <span class="gf-caption">@KeyStatus(view)</span>
+                </div>
+                @* SÓLO ESCRITURA: nace vacío en TODAS las respuestas, y el gestor del navegador no lo completa. *@
+                <input class="gf-input" id="ai-key" name="Server.Clave" type="password" autocomplete="off"
+                       data-lpignore="true" aria-describedby="ai-key-requirement" disabled="@(!view.LlaveDelDespliegueDisponible)" />
+                <span class="gf-requirement" id="ai-key-requirement">
+                    @if (!view.LlaveDelDespliegueDisponible)
+                    {
+                        <text>No se puede guardar la clave del servidor. Al laboratorio le falta la llave con la que la
+                        cifra, que se fija al desplegar. El resto de la configuración sí se guarda.</text>
+                    }
+                    else if (view.TieneClave)
+                    {
+                        <text>Se guarda cifrada y no se vuelve a mostrar. Dejala vacía para conservar la que está cargada.</text>
+                    }
+                    else
+                    {
+                        <text>Se guarda cifrada y no se vuelve a mostrar.</text>
+                    }
+                </span>
+                @if (view.TieneClave)
+                {
+                    <a class="gf-mt-2" href="/configuracion-ia?quitar-clave=1">Quitar la clave</a>
+                }
+            </div>
+            <div class="gf-footer-actions">
+                <button type="submit" class="gf-btn gf-btn--primary">Guardar el servidor</button>
+            </div>
+        </form>
+        <hr class="gf-divider" />
+        <p data-gf-ai-connection>@ConnectionLine(view)</p>
+        @if (_connectionDetail is { } detail)
+        {
+            <p class="gf-caption">@detail</p>
+        }
+        @if (view.Direccion is null)
+        {
+            <p class="gf-caption">Para verificar, primero guardá la dirección del servidor.</p>
+        }
+        else
+        {
+            <p class="gf-caption">Verifica el servidor guardado. Si cambiaste algo, guardá primero.</p>
+            <form method="post" @formname="ai-connection-check" @onsubmit="CheckConnectionAsync"
+                  data-gf-pending="Verificando la conexión…" class="gf-mt-3">
+                <AntiforgeryToken />
+                <button type="submit" class="gf-btn gf-btn--secondary">Verificar conexión</button>
+            </form>
+        }
+    </section>
+
+    @* ---- 4. Modelo y límites -------------------------------------------------------------------- *@
+    <section class="gf-card gf-width-wide" aria-labelledby="ai-model-heading">
+        <h2 id="ai-model-heading">Modelo y límites</h2>
+        @BannerFor("modelo")
+        @if (view.Direccion is null)
+        {
+            <p>Para elegir el modelo, primero guardá el servidor.</p>
+        }
+        else
+        {
+            @if (IsOn(view))
+            {
+                <p class="gf-banner gf-banner--warning">
+                    La IA está encendida. Al guardar, los pedidos siguientes usan el modelo nuevo. Si no responde a
+                    tiempo, los alumnos reciben la pista general hasta que lo corrijas.
+                </p>
+            }
+            <form method="post" @formname="ai-model" @onsubmit="SaveModelAsync" data-gf-pending="Guardando el modelo">
+                <AntiforgeryToken />
+                <div class="gf-field @(_invalid.Contains("Modelo") ? "gf-field--error" : null)">
+                    <label for="ai-model">Modelo</label>
+                    <input class="gf-input" id="ai-model" name="Model.Modelo" type="text" autocomplete="off" spellcheck="false"
+                           list="@(_models.Count > 0 ? "ai-model-list" : null)" value="@ModelShown(view).Modelo"
+                           aria-describedby="ai-model-measured" aria-invalid="@(_invalid.Contains("Modelo") ? "true" : null)" />
+                    @if (_models.Count > 0)
+                    {
+                        <datalist id="ai-model-list">
+                            @foreach (var model in _models)
+                            {
+                                <option value="@model"></option>
+                            }
+                        </datalist>
+                    }
+                    else
+                    {
+                        <span class="gf-requirement">Verificá la conexión para elegirlo de la lista del servidor.</span>
+                    }
+                    @* LA MARCA DICE PARA QUÉ VALE: la misma medición que lo eligió por costo lo descartó como redactor. *@
+                    <span class="gf-requirement" id="ai-model-measured">
+                        Recomendado por tamaño y tiempo: qwen3.5:4b, el más chico que pasó las pruebas de forma. Medido
+                        el 03/11/2026 en otro servidor: 3 GB, 13,3 s la primera vez, 95 de cada 100 respuestas en 12,6 s
+                        o menos. Para redactar pistas, lo medido no recomienda ningún modelo: mirá Funciones.
+                    </span>
+                </div>
+                <div class="gf-field @(_invalid.Contains("TiempoSegundos") ? "gf-field--error" : null)">
+                    <label for="ai-timeout">Tiempo por pedido, en segundos</label>
+                    <input class="gf-input gf-width-short gf-num" id="ai-timeout" name="Model.TiempoSegundos" type="number"
+                           min="1" max="9" step="1" value="@ModelShown(view).TiempoSegundos" aria-describedby="ai-timeout-requirement" />
+                    <span class="gf-requirement" id="ai-timeout-requirement">De 1 a 9. Valor inicial: 8.</span>
+                </div>
+                <div class="gf-field @(_invalid.Contains("MaxObservaciones") ? "gf-field--error" : null)">
+                    <label for="ai-observations">Observaciones por pedido</label>
+                    <input class="gf-input gf-width-short gf-num" id="ai-observations" name="Model.MaxObservaciones" type="number"
+                           min="1" max="5" step="1" value="@ModelShown(view).MaxObservaciones" aria-describedby="ai-observations-requirement" />
+                    <span class="gf-requirement" id="ai-observations-requirement">De 1 a 5. Valor inicial: 5.</span>
+                </div>
+                <div class="gf-field">
+                    <label for="ai-keep-alive">Mantener el modelo cargado</label>
+                    <select class="gf-select gf-width-field" id="ai-keep-alive" name="Model.Permanencia" aria-describedby="ai-keep-alive-measured">
+                        @foreach (var (value, label) in KeepAliveOptions(ModelShown(view).Permanencia))
+                        {
+                            <option value="@value" selected="@(value == ModelShown(view).Permanencia)">@label</option>
+                        }
+                    </select>
+                    <span class="gf-requirement" id="ai-keep-alive-measured">
+                        Recomendado en servidor propio, con el modelo recomendado: «Siempre». Medido el 03/11/2026: ocupa
+                        3 GB y evita los 13,3 s de la primera vez.
+                    </span>
+                </div>
+                <div class="gf-footer-actions">
+                    <a href="/configuracion-ia?recomendados=modelo">Usar los recomendados</a>
+                    <button type="submit" class="gf-btn gf-btn--primary">Guardar el modelo</button>
+                </div>
+            </form>
+            <hr class="gf-divider" />
+            <p data-gf-ai-model-check>@ModelLine(view)</p>
+            @if (_modelDetail is { } modelDetail)
+            {
+                <p class="gf-caption">@modelDetail</p>
+            }
+            @* SIEMPRE junto al resultado: «verificado» no es «recomendado» (wireframe §1, punto 1). *@
+            <p class="gf-banner gf-banner--info">
+                Verificar prueba que el modelo responde y cuánto tarda. No prueba que sus pistas sean correctas: eso lo
+                dice la medición.
+            </p>
+            @if (view.Modelo is null)
+            {
+                <p class="gf-caption">Para verificar, primero guardá el modelo.</p>
+            }
+            else
+            {
+                <p class="gf-caption">
+                    Verifica el modelo guardado. Si cambiaste algo, guardá primero. Puede tardar hasta 2 minutos.
+                    Mientras tanto, un alumno que pida una pista recibe la pista general.
+                </p>
+                <form method="post" @formname="ai-model-check" @onsubmit="CheckModelAsync"
+                      data-gf-pending="Verificando el modelo…" class="gf-mt-3">
+                    <AntiforgeryToken />
+                    <button type="submit" class="gf-btn gf-btn--secondary">Verificar modelo</button>
+                </form>
+            }
+        }
+    </section>
+
+    @* ---- 5. Cambios recientes ------------------------------------------------------------------- *@
+    @* Un hecho de un conjunto cerrado: NUNCA la clave, la dirección, el modelo ni nada de un alumno. *@
+    <section class="gf-card gf-width-wide" aria-labelledby="ai-changes-heading">
+        <h2 id="ai-changes-heading">Cambios recientes</h2>
+        @if (view.CambiosRecientes.Count == 0)
+        {
+            <p>Todavía no hay cambios.</p>
+        }
+        else
+        {
+            <ul class="gf-change-list">
+                @foreach (var change in view.CambiosRecientes)
+                {
+                    <li>
+                        <span class="gf-caption gf-num">@change.Cuando.ToLocalTime().ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)</span>
+                        <span>@FactOf(change)</span>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+}
+
+@code {
+    /// <summary>La banda de resultado de un bloque: confirmación con rol de estado, error con rol de alerta.</summary>
+    private RenderFragment BannerFor(string block) => __builder =>
+    {
+        if (_bannerBlock == block && _bannerText is not null)
+        {
+            <p class="gf-banner @(_bannerIsError ? "gf-banner--error" : _bannerIsInfo ? "gf-banner--info" : "gf-banner--confirmation")"
+               role="@(_bannerIsError ? "alert" : "status")">@_bannerText</p>
+        }
+    };
+
+    public sealed class FunctionsInput
+    {
+        public string? Pistas { get; set; }
+        public string? Conceptos { get; set; }
+    }
+
+    public sealed class ServerInput
+    {
+        public string? TipoDeServidor { get; set; }
+        public string? Direccion { get; set; }
+        public string? Clave { get; set; }
+    }
+
+    public sealed class ModelInput
+    {
+        public string? Modelo { get; set; }
+        public double? TiempoSegundos { get; set; }
+        public int? MaxObservaciones { get; set; }
+        public string? Permanencia { get; set; }
+    }
+
+    /// <summary>Los recomendados de la decisión 16. Sólo lo que lleva la marca: los valores iniciales no se tocan.</summary>
+    private const string RecommendedHints = "Generales";
+    private const string RecommendedModel = "qwen3.5:4b";
+    private const string RecommendedKeepAlive = "-1";
+
+    private static readonly (string Value, string Label)[] HintsOptions =
+        [("NoSeOfrecen", "No se ofrecen"), ("Generales", "Generales del laboratorio"), ("RedactadasPorIa", "Redactadas por IA")];
+
+    private static readonly (string Value, string Label)[] ConceptsOptions =
+        [("NoSeOfrece", "No se ofrece"), ("Fichas", "Contesta con las fichas"), ("RedactaLaIa", "Redacta con IA sobre las fichas")];
+
+    [SupplyParameterFromForm(FormName = "ai-functions")] private FunctionsInput? Functions { get; set; }
+    [SupplyParameterFromForm(FormName = "ai-server")] private ServerInput? Server { get; set; }
+    [SupplyParameterFromForm(FormName = "ai-model")] private ModelInput? Model { get; set; }
+
+    private ServerInput ServerForm => Server ??= new ServerInput();
+
+    /// <summary>«Usar los recomendados» de un bloque: carga y no guarda.</summary>
+    [SupplyParameterFromQuery(Name = "recomendados")] private string? Recommended { get; set; }
+
+    [SupplyParameterFromQuery(Name = "encender")] private string? Switching { get; set; }
+
+    [SupplyParameterFromQuery(Name = "quitar-clave")] private string? KeyRemoval { get; set; }
+
+    private AiConfigurationView? _view;
+    private bool _dialogsClosed;
+    private string? _bannerBlock;
+    private string? _bannerText;
+    private bool _bannerIsError;
+    private bool _bannerIsInfo;
+    private string? _connectionDetail;
+    private string? _modelDetail;
+    private IReadOnlyList<string> _models = [];
+    private readonly HashSet<string> _invalid = new(StringComparer.Ordinal);
+
+    private bool Confirming => !_dialogsClosed && Switching == "confirmar";
+
+    private bool RemovingKey => !_dialogsClosed && KeyRemoval == "1";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Session.LoadAsync();
+
+        if (Session.IsOpen && !Session.IsAdministrator)
+        {
+            // Sin explicación: vuelve a la ruta del papel de quien la pide (wireframe §4.1).
+            Navigation.NavigateTo("/mis-trabajos");
+            return;
+        }
+
+        if (Session.IsOpen)
+        {
+            await ReloadAsync();
+        }
+
+        if (_view is not null && Recommended is "funciones" or "modelo")
+        {
+            Announce(Recommended == "funciones" ? "funciones" : "modelo",
+                "Cargamos los valores recomendados en el formulario. Todavía no se guardó nada: revisalos y guardá.", info: true);
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        var outcome = await DataService.GetAiConfigurationAsync(Session.UseAccessToken());
+        _view = outcome.Succeeded ? outcome.Value : null;
+    }
+
+    private async Task SaveFunctionsAsync()
+    {
+        var request = new AiFunctionsRequest(Functions?.Pistas ?? string.Empty, Functions?.Conceptos ?? string.Empty);
+        Apply("funciones", await DataService.SaveAiFunctionsAsync(request, Session.UseAccessToken()), "Funciones guardadas");
+    }
+
+    private async Task SaveServerAsync()
+    {
+        var form = ServerForm;
+        var request = new AiServerRequest(form.TipoDeServidor ?? "Ollama", form.Direccion?.Trim() ?? string.Empty,
+            string.IsNullOrEmpty(form.Clave) ? null : form.Clave);
+        var hadKey = _view?.TieneClave == true;
+        var outcome = await DataService.SaveAiServerAsync(request, Session.UseAccessToken());
+
+        // LA CLAVE NO SOBREVIVE A ESTE MÉTODO: ni en el formulario que se vuelve a dibujar, ni en ningún mensaje.
+        form.Clave = null;
+
+        var dropped = outcome.Succeeded && hadKey && !outcome.Value!.TieneClave && request.Clave is null;
+        Apply("servidor", outcome, dropped
+            ? "Cambiaste el servidor, así que se borró la clave guardada. Si el servidor nuevo pide clave, escribila y guardá."
+            : "Servidor guardado");
+    }
+
+    private async Task RemoveKeyAsync()
+    {
+        _dialogsClosed = true;
+
+        if (_view is not { Direccion: { } address } view)
+        {
+            return;
+        }
+
+        var request = new AiServerRequest(view.TipoDeServidor, address, null, QuitarClave: true);
+        Apply("servidor", await DataService.SaveAiServerAsync(request, Session.UseAccessToken()),
+            "Se quitó la clave del servidor. El resto de la configuración se conserva.");
+    }
+
+    private async Task SaveModelAsync()
+    {
+        var request = new AiModelRequest(Model?.Modelo?.Trim() ?? string.Empty, Model?.TiempoSegundos, Model?.MaxObservaciones, Model?.Permanencia);
+        Apply("modelo", await DataService.SaveAiModelAsync(request, Session.UseAccessToken()), "Modelo guardado");
+    }
+
+    private async Task SwitchAsync(bool on)
+    {
+        _dialogsClosed = true;
+        var outcome = await DataService.SwitchAiAsync(new AiSwitchRequest(on), Session.UseAccessToken());
+        Apply("interruptor", outcome, on ? "IA encendida. Rige desde el próximo pedido." : "IA apagada. La configuración quedó guardada.", suffix: false);
+    }
+
+    private async Task CheckConnectionAsync()
+    {
+        var outcome = await DataService.CheckAiConnectionAsync(Session.UseAccessToken());
+
+        if (outcome.Succeeded)
+        {
+            var check = outcome.Value!;
+            _models = [.. check.Modelos.Take(200).Select(model => model.Length > 256 ? model[..256] : model)];
+            _connectionDetail = check.Resultado == "ok"
+                ? $"El servidor respondió en {check.Milisegundos} ms y ofrece {check.Modelos.Count} modelos."
+                : CheckFailure(check.Resultado);
+        }
+        else
+        {
+            Explain("servidor", outcome.Error!);
+        }
+
+        await ReloadAsync();
+    }
+
+    private async Task CheckModelAsync()
+    {
+        var outcome = await DataService.CheckAiModelAsync(Session.UseAccessToken());
+
+        if (outcome.Succeeded)
+        {
+            var check = outcome.Value!;
+            await ReloadAsync();
+            _modelDetail = check.Resultado == "ok"
+                ? ModelTiming(check.Milisegundos, _view?.TiempoSegundos ?? 8)
+                : CheckFailure(check.Resultado);
+        }
+        else
+        {
+            Explain("modelo", outcome.Error!);
+            await ReloadAsync();
+        }
+    }
+
+    /// <summary>La vista nueva que devolvió el servicio, o el motivo en el bloque. Nunca optimismo de interfaz.</summary>
+    private void Apply(string block, DataServiceOutcome<AiConfigurationView> outcome, string done, bool suffix = true)
+    {
+        if (outcome.Succeeded)
+        {
+            _view = outcome.Value;
+            Announce(block, suffix ? $"{done}. Rige desde el próximo pedido, sin reiniciar nada." : done);
+            Functions = null;
+            Server = null;
+            Model = null;
+        }
+        else
+        {
+            Explain(block, outcome.Error!);
+        }
+    }
+
+    private void Explain(string block, GeometriaFactory.Contracts.Errors.ErrorResponse error)
+    {
+        foreach (var detail in error.Details)
+        {
+            _invalid.Add(detail.Field);
+        }
+
+        if (error.Code == ErrorCode.ServiceUnavailable && error.Details.Any(detail => detail.Field == "Clave"))
+        {
+            Announce(block, "No se puede guardar la clave del servidor. Al laboratorio le falta la llave con la que la cifra, que se fija al desplegar. El resto de la configuración sí se guarda.", error: true);
+            return;
+        }
+
+        Announce(block, error.Code switch
+        {
+            ErrorCode.ServiceUnavailable => "El laboratorio está en pie, pero no está pudiendo llegar a tus datos en este momento. No se guardó nada.",
+            ErrorCode.RequiredFieldMissing when _invalid.Contains("TiempoSegundos") => "El tiempo por pedido va de 1 a 9 segundos.",
+            ErrorCode.RequiredFieldMissing when _invalid.Contains("MaxObservaciones") => "Las observaciones por pedido van de 1 a 5.",
+            ErrorCode.RequiredFieldMissing when _invalid.Contains("Direccion") => "Falta la dirección del servidor, o no tiene la forma que se pide. Escribila con http o https.",
+            ErrorCode.RequiredFieldMissing when _invalid.Contains("Modelo") => "Falta el modelo. Escribí su nombre o elegilo de la lista del servidor.",
+            _ => error.Message,
+        }, error: true);
+    }
+
+    private void Announce(string block, string text, bool error = false, bool info = false) =>
+        (_bannerBlock, _bannerText, _bannerIsError, _bannerIsInfo) = (block, text, error, info);
+
+    private static bool IsOn(AiConfigurationView view) => view.Estado is "Encendida" or "ConFallas";
+
+    private static bool IsExternal(AiConfigurationView view) => view.DondeCorre == "ServicioExterno";
+
+    private static bool HasServerAndModel(AiConfigurationView view) => view.Direccion is not null && view.Modelo is not null;
+
+    /// <summary>Encender pide confirmación si falta verificar o la última verificación falló (§4.4).</summary>
+    private static bool SwitchNeedsConfirmation(AiConfigurationView view) =>
+        view.Conexion?.Resultado != "ok" || view.VerificacionDelModelo?.Resultado != "ok";
+
+    private static string UnverifiedReason(AiConfigurationView view) =>
+        view.Conexion is null ? "La conexión no se verificó"
+        : view.VerificacionDelModelo is null ? "El modelo no se verificó"
+        : $"La última verificación falló el {Day(view.Conexion.Resultado != "ok" ? view.Conexion.Cuando : view.VerificacionDelModelo.Cuando)}";
+
+    private FunctionsInput FunctionsShown(AiConfigurationView view) =>
+        Functions ?? new FunctionsInput
+        {
+            Pistas = Recommended == "funciones" ? RecommendedHints : view.Pistas,
+            Conceptos = view.Conceptos,
+        };
+
+    private ModelInput ModelShown(AiConfigurationView view) =>
+        Model ?? new ModelInput
+        {
+            Modelo = Recommended == "modelo" ? RecommendedModel : view.Modelo,
+            TiempoSegundos = view.TiempoSegundos,
+            MaxObservaciones = view.MaxObservaciones,
+            Permanencia = Recommended == "modelo" ? RecommendedKeepAlive : view.Permanencia,
+        };
+
+    private static IEnumerable<(string Value, string Label)> KeepAliveOptions(string? current)
+    {
+        (string, string)[] known = [("-1", "Siempre"), ("30m", "30 minutos (valor inicial)"), ("5m", "5 minutos")];
+
+        foreach (var option in known)
+        {
+            yield return option;
+        }
+
+        if (!string.IsNullOrEmpty(current) && known.All(option => option.Item1 != current))
+        {
+            yield return (current, current);
+        }
+    }
+
+    private static string ServerKindOf(AiConfigurationView view) =>
+        string.IsNullOrEmpty(view.TipoDeServidor) || view.Direccion is null ? "Ollama" : view.TipoDeServidor;
+
+    private static string KindLabel(string kind) => kind == "CompatibleConOpenAi" ? "compatible con OpenAI" : "Ollama";
+
+    private static string KeyStatus(AiConfigurationView view) =>
+        view.TieneClave && view.ClaveCargadaEl is { } at ? $"Clave cargada el {Day(at)}" : view.TieneClave ? "Clave cargada" : "Sin clave";
+
+    private static string BadgeOf(AiConfigurationView view) => view.Estado switch
+    {
+        "SinConfigurar" => "Sin configurar",
+        "ConFallas" => "Encendida, con fallas",
+        _ => view.Estado,
+    };
+
+    /// <summary>El color es refuerzo: la insignia lleva SIEMPRE su texto.</summary>
+    private static string BadgeClassOf(AiConfigurationView view) => view.Estado switch
+    {
+        "Encendida" => "gf-badge--success",
+        "ConFallas" => "gf-badge--warning",
+        _ => "gf-badge--neutral",
+    };
+
+    private static string StateText(AiConfigurationView view) => view.Estado switch
+    {
+        "SinConfigurar" => "La IA no está configurada. El laboratorio funciona completo sin ella: las pistas generales y las fichas de conceptos no la necesitan. Para encenderla, primero guardá un servidor de modelos y un modelo.",
+        "Incompleta" => "Falta elegir el modelo. Cargalo y guardá para poder encender la IA.",
+        "Apagada" => "La IA está apagada. La configuración quedó guardada: podés encenderla cuando quieras.",
+        _ when view.Pistas != "RedactadasPorIa" && view.Conceptos != "RedactaLaIa" =>
+            "La IA está encendida, pero ninguna función la usa. Elegí en Funciones cuál redacta con IA.",
+        _ => $"La IA está encendida. Pistas: {Label(HintsOptions, view.Pistas)}. Asistente de conceptos: {Label(ConceptsOptions, view.Conceptos)}.",
+    };
+
+    private static string? FailureText(AiConfigurationView view) =>
+        view.Estado != "ConFallas" || view.UltimaFalla is not { } failure ? null : failure.Tipo switch
+        {
+            "fuera-de-tiempo" => $"El modelo tardó más que el tiempo por pedido {failure.Veces} veces desde las {Hour(failure.Cuando)}. Los alumnos reciben la pista general y las fichas. Verificá el modelo para ver cuánto tarda.",
+            "clave-rechazada" => $"El servidor rechazó la clave desde las {Hour(failure.Cuando)} del {Day(failure.Cuando)}. Los alumnos reciben la pista general y las fichas. Cargá la clave del servidor de nuevo.",
+            _ => $"El servidor de modelos no respondió {failure.Veces} veces desde las {Hour(failure.Cuando)} del {Day(failure.Cuando)}. Mientras tanto, los alumnos reciben la pista general y las fichas. Verificá la conexión.",
+        };
+
+    private static string ConnectionLine(AiConfigurationView view) =>
+        view.Conexion is not { } check ? "Conexión: sin verificar"
+        : check.Resultado == "ok" ? $"Conexión: verificada el {Day(check.Cuando)} a las {Hour(check.Cuando)}"
+        : $"Conexión: falló el {Day(check.Cuando)} a las {Hour(check.Cuando)}. {CheckFailure(check.Resultado)}";
+
+    private static string ModelLine(AiConfigurationView view) =>
+        view.VerificacionDelModelo is not { } check ? "Modelo: sin verificar"
+        : check.Resultado == "ok" ? $"Modelo: verificado el {Day(check.Cuando)} a las {Hour(check.Cuando)}"
+        : $"Modelo: falló el {Day(check.Cuando)} a las {Hour(check.Cuando)}. {CheckFailure(check.Resultado)}";
+
+    /// <summary>El motivo cerrado decide el texto; el motivo no se muestra, ni el texto del servidor.</summary>
+    private static string CheckFailure(string result) => result switch
+    {
+        "clave-rechazada" => "El servidor rechazó la clave. Puede estar vencida o ser de otra cuenta. Cargá la clave del servidor de nuevo y guardá.",
+        "respuesta-inesperada" => "El servidor respondió, pero no como el tipo de servidor elegido. Revisá el tipo y la dirección.",
+        "direccion-no-permitida" => "Esa dirección no se puede usar. El laboratorio no se conecta a direcciones de enlace local ni a sí mismo.",
+        "fuera-de-tiempo" => "El modelo no terminó de responder a tiempo. Volvé a verificar; si se repite, elegí un modelo más chico o un servidor más rápido.",
+        "sin-respuesta" => "El servidor no respondió. Puede estar apagado, o el puerto puede ser otro. Revisá que esté en marcha y volvé a verificar.",
+        _ => "El modelo respondió, pero no con la forma que el laboratorio sabe leer. Elegí otro modelo.",
+    };
+
+    private static string ModelTiming(long milliseconds, double timeoutSeconds)
+    {
+        var seconds = milliseconds / 1000d;
+        var text = $"El modelo respondió en {Seconds(seconds)} s, contando la carga. El tiempo por pedido es de {Seconds(timeoutSeconds)} s.";
+        return seconds <= timeoutSeconds
+            ? text
+            : text + " Si ya cargado tarda más que eso, los alumnos van a recibir casi siempre la pista general: podés elegir un modelo más chico, usar un servidor más rápido o dejar esa función sin IA en Funciones.";
+    }
+
+    private static string FactOf(AiChangeView change) => change.Campo switch
+    {
+        "Pistas" => $"Pistas: {Label(HintsOptions, change.Despues)}",
+        "Conceptos" => $"Asistente de conceptos: {Label(ConceptsOptions, change.Despues)}",
+        "TipoDeServidor" => $"Tipo de servidor: {KindLabel(change.Despues ?? string.Empty)}",
+        "Direccion" => change.Despues is null ? "Se quitó el servidor de modelos" : "Se cambió el servidor de modelos",
+        "Clave" => change.Despues is null ? "Se quitó la clave del servidor" : "Se cargó una clave del servidor",
+        "Modelo" => "Se cambió el modelo",
+        "TiempoSegundos" => $"Tiempo por pedido: {change.Despues} s",
+        "MaxObservaciones" => $"Observaciones por pedido: {change.Despues}",
+        "Permanencia" => $"Mantener el modelo cargado: {KeepAliveOptions(change.Despues).FirstOrDefault(option => option.Value == change.Despues).Label ?? change.Despues}",
+        "Encendida" => change.Despues == "sí" ? "IA encendida" : "IA apagada",
+        _ => "Cambio en la configuración de IA",
+    };
+
+    private static string Label((string Value, string Label)[] options, string? value) =>
+        options.FirstOrDefault(option => option.Value == value).Label ?? value ?? string.Empty;
+
+    private static string Day(DateTimeOffset at) => at.ToLocalTime().ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+
+    private static string Hour(DateTimeOffset at) => at.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture);
+
+    private static string Seconds(double value) => value.ToString("0.#", CultureInfo.GetCultureInfo("es-AR"));
+}

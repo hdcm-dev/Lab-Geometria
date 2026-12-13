@@ -66,6 +66,7 @@ public sealed class PanelSessionGateMiddleware
     private static readonly string[] PanelRoutes =
     [
         "/mis-trabajos", "/trabajo-nuevo", "/trabajos", "/cuentas", "/entrega-comision", "/mi-contrasena",
+        "/configuracion-ia",
     ];
 
     private readonly RequestDelegate _next;

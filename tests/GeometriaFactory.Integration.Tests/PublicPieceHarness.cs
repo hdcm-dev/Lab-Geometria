@@ -66,16 +66,43 @@ public sealed class PublicPieceHarness : WebApplicationFactory<SessionTokenStore
             builder.UseSetting(key, value);
         }
 
+        // DESDE ADR-14016 LA PIEZA NO LEE `AI:*`: qué funciones se ofrecen lo trae del servicio de datos. Las
+        // pruebas que encendían `AI:HintsEnabled` o `AI:ConceptsEnabled` siguen diciendo lo mismo con la misma
+        // llave: el arnés las convierte en la respuesta de `GET v1/ia/funciones`.
+        var handler = OfferedFeatures() is { } offered
+            ? new FeaturesHandler(offered.Hints, offered.Concepts) { InnerHandler = _dataServiceHandler }
+            : _dataServiceHandler;
+
         builder.ConfigureTestServices(services =>
         {
             services.AddHttpClient<DataServiceClient>(client =>
                     client.BaseAddress = new Uri("http://el-servicio-de-datos/", UriKind.Absolute))
-                .ConfigurePrimaryHttpMessageHandler(() => _dataServiceHandler);
+                .ConfigurePrimaryHttpMessageHandler(() => handler);
 
             // El cliente propio de las pistas (G1) va al mismo servicio falso.
             services.AddHttpClient(DataServiceClient.HintsClientName, client =>
                     client.BaseAddress = new Uri("http://el-servicio-de-datos/", UriKind.Absolute))
-                .ConfigurePrimaryHttpMessageHandler(() => _dataServiceHandler);
+                .ConfigurePrimaryHttpMessageHandler(() => handler);
         });
+    }
+
+    private (bool Hints, bool Concepts)? OfferedFeatures()
+    {
+        bool? Read(string key) => _settings.TryGetValue(key, out var value) ? string.Equals(value, "true", StringComparison.OrdinalIgnoreCase) : null;
+        var hints = Read("AI:HintsEnabled");
+        var concepts = Read("AI:ConceptsEnabled");
+        return hints is null && concepts is null ? null : (hints ?? false, concepts ?? false);
+    }
+
+    /// <summary>Contesta `GET v1/ia/funciones`; el resto va al servicio que la prueba trajo.</summary>
+    private sealed class FeaturesHandler(bool hints, bool concepts) : DelegatingHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            request.Method == HttpMethod.Get && request.RequestUri?.AbsolutePath == "/v1/ia/funciones"
+                ? Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = System.Net.Http.Json.JsonContent.Create(new GeometriaFactory.Contracts.Ai.AiFeaturesView(hints, concepts)),
+                })
+                : base.SendAsync(request, cancellationToken);
     }
 }

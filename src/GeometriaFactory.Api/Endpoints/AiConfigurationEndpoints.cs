@@ -375,8 +375,14 @@ public static class AiConfigurationEndpoints
             .ConfigureAwait(false);
         var failure = runtime.LastFailure;
 
+        // «INCOMPLETA» LA CALCULA EL SERVICIO, NO LA PANTALLA: hay servidor guardado y falta el modelo, o la
+        // clave siendo un servicio externo (wireframe de configuración de IA, §5.1).
+        var state = runtime.State == AiSurfaceState.SinConfigurar && !string.IsNullOrEmpty(row.Endpoint)
+            ? "Incompleta"
+            : runtime.State.ToString();
+
         return new AiConfigurationView(
-            runtime.State.ToString(),
+            state,
             row.Hints.ToString(),
             row.Concepts.ToString(),
             row.ServerKind.ToString(),

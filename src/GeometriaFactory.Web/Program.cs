@@ -223,6 +223,17 @@ builder.Services.AddHttpClient(DataServiceClient.HintsClientName, client =>
 })
 .AddHttpMessageHandler<BrowserOriginForwardingHandler>();
 
+// «VERIFICAR MODELO» NO ENTRA EN LOS 10 s: cliente propio con el plazo de la precarga (ADR-14016).
+builder.Services.AddHttpClient(DataServiceClient.AiModelCheckClientName, client =>
+{
+    client.BaseAddress = new Uri(apiBaseUrl, UriKind.Absolute);
+    client.Timeout = DataServiceClient.AiModelCheckRequestTimeout;
+})
+.AddHttpMessageHandler<BrowserOriginForwardingHandler>();
+
+// Qué funciones de IA ofrece el laboratorio: se lee del servicio de datos una vez por pedido de página.
+builder.Services.AddScoped<AiFeatures>();
+
 var app = builder.Build();
 
 // LA VENTANA DE ARRANQUE SE CIERRA CUANDO EL SERVIDOR EMPIEZA A ATENDER. Lo que venga después es

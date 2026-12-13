@@ -20,6 +20,7 @@ El cambio de ADR sigue la forma de IA.SDD 13.24, por referencia: este repositori
 |---|---|---|
 | [001](actuaciones/001-resolucion-adr-14016-y-ajustes.md) | 2026-12-12 | ADR-14016 propuesta y ajustes de los documentos que fijaban la IA por entorno |
 | [002](actuaciones/002-servicio-c1.md) | 2026-12-13 | C1: servicio del panel (fila en la base, clave cifrada, cliente en caliente, endpoints del administrador, falla con aviso) |
+| [003](actuaciones/003-pantalla-c2.md) | 2026-12-13 | C2: la superficie «Configuración de IA», la Web sin `AI:*` y los recomendados de la decisión 16 |
 
 ## Lo que sigue
 

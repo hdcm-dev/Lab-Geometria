@@ -3,7 +3,7 @@
 @inject NavigationManager Navigation
 @inject DataServiceClient DataService
 @inject SessionState Session
-@inject IConfiguration Configuration
+@inject AiFeatures AiFeatures
 @using System.Text.Json
 @using GeometriaFactory.Contracts.Works
 
@@ -550,6 +550,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        HintsEnabled = (await AiFeatures.ReadAsync()).Pistas;
         await Session.LoadAsync();
 
         if (!Session.IsOpen)
@@ -592,8 +593,11 @@ else
     private WorkObservationHints? _hints;
     private bool _hintsUnavailable;
 
-    /// <summary><c>AI:HintsEnabled</c>; <c>false</c> por omisión (D-FLAG).</summary>
-    private bool HintsEnabled => Configuration.GetValue("AI:HintsEnabled", false);
+    /// <summary>
+    /// Si el laboratorio ofrece pistas. Lo decide el administrador en la configuración de IA y se lee del
+    /// servicio de datos en cada pedido (ADR-14016); sin respuesta, no se ofrecen (D-FLAG).
+    /// </summary>
+    private bool HintsEnabled { get; set; }
 
     /// <summary>
     /// Sólo quien escribió el trabajo pide pistas, y sólo con el flag (O14: ninguna fuga de audiencia).

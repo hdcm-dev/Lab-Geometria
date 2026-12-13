@@ -1,15 +1,21 @@
 {
   "_": "Manifiesto de las claves de configuración de la capa de IA que el código lee (K7 R5.4). Lo exporta este repositorio y lo contrasta `ConfigurationKeysManifestTests`; el repositorio del despliegue (Container.Lab-Geometria) compara su plantilla `docker/.env-example` contra este archivo. Sólo nombres y valores por omisión: la dirección del servidor de modelos y el nombre del modelo NUNCA se escriben acá, llegan por variable de entorno.",
-  "version": 2,
+  "version": 3,
   "_api": "Desde ADR-14016 el servicio de datos NO lee ninguna `AI__*`: proveedor, dirección, clave, modelo y encendido se configuran en el panel del administrador y viven en la base. Si el entorno trae alguna, el panel y el aviso de arranque la nombran como ignorada. Al desplegar se fija sólo la llave con que se cifra la clave del servidor de modelos.",
+  "_web": "Desde la C2 de ADR-14016 la pieza pública tampoco lee ninguna `AI__*`: qué funciones se ofrecen lo trae del servicio de datos (`GET /v1/ia/funciones`). Si la plantilla del despliegue trae `AI__HintsEnabled` o `AI__ConceptsEnabled` para la Web, se pueden quitar: no tienen efecto.",
   "piezas": {
     "api": {
-      "AiSecrets__EncryptionKey":         { "omision": "", "por_entorno": true, "minimo_bytes": 32 },
-      "AiSecrets__PreviousEncryptionKey": { "omision": "", "por_entorno": true, "solo_al_rotar": true }
+      "AiSecrets__EncryptionKey": {
+        "omision": "",
+        "por_entorno": true,
+        "minimo_bytes": 32
+      },
+      "AiSecrets__PreviousEncryptionKey": {
+        "omision": "",
+        "por_entorno": true,
+        "solo_al_rotar": true
+      }
     },
-    "web": {
-      "AI__HintsEnabled":        { "omision": "false" },
-      "AI__ConceptsEnabled":     { "omision": "false", "enciende": "PO" }
-    }
+    "web": {}
   }
 }

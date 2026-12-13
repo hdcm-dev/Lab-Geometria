@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using GeometriaFactory.Contracts.Accounts;
+using GeometriaFactory.Contracts.Ai;
 using GeometriaFactory.Contracts.Errors;
 using GeometriaFactory.Contracts.Service;
 using GeometriaFactory.Contracts.Works;
@@ -91,6 +92,12 @@ public sealed class DataServiceClient
     /// <summary>`GeometriaFactory.Api.Endpoints.ConceptEndpoints.QuestionsRoute`. [derivado]</summary>
     private const string ConceptQuestionsPath = ContractPrefix + "conceptos/consultas";
 
+    /// <summary>La configuración de IA del laboratorio (ADR-14016). Sólo con sesión de administrador.</summary>
+    private const string AiConfigurationPath = ContractPrefix + "configuracion-ia";
+
+    /// <summary>Qué funciones de IA ofrece el laboratorio: dos booleanos, sin dirección, modelo ni clave.</summary>
+    private const string AiFeaturesPath = ContractPrefix + "ia/funciones";
+
     /// <summary>
     /// Cuánto espera la Web al servicio de datos en cada pedido (10 s, la ventana de Nielsen).
     /// </summary>
@@ -134,6 +141,14 @@ public sealed class DataServiceClient
     /// </summary>
     public static readonly TimeSpan HintsRequestTimeout = TimeSpan.FromSeconds(10);
 
+    /// <summary>
+    /// El cliente de «Verificar modelo». **No entra en los 10 s**: el modelo más chico medido tarda 13,3 s
+    /// en frío, y el servicio corta la precarga a los 120 s (wireframe de configuración de IA, §4.3).
+    /// </summary>
+    public const string AiModelCheckClientName = "GeometriaFactory.Web.AiModelCheck";
+
+    public static readonly TimeSpan AiModelCheckRequestTimeout = TimeSpan.FromSeconds(130);
+
     private readonly HttpClient _httpClient;
     private readonly IHttpClientFactory? _httpClientFactory;
 
@@ -145,6 +160,9 @@ public sealed class DataServiceClient
 
     /// <summary>El cliente de pistas si está registrado; si no (pruebas), el común.</summary>
     private HttpClient HintsClient => _httpClientFactory?.CreateClient(HintsClientName) ?? _httpClient;
+
+    /// <summary>El cliente de «Verificar modelo» si está registrado; si no (pruebas), el común.</summary>
+    private HttpClient AiModelCheckClient => _httpClientFactory?.CreateClient(AiModelCheckClientName) ?? _httpClient;
 
     /// <summary>
     /// Consulta el punto de salud del servicio de datos y devuelve lo que el servidor respondió.
@@ -496,6 +514,66 @@ public sealed class DataServiceClient
         CancellationToken cancellationToken = default) =>
         SendAsync<object, WorkDetailResponse>(
             HttpMethod.Get, $"{WorksPath}/{workId}", request: null, accessToken, cancellationToken);
+
+    /// <summary>
+    /// Qué funciones de IA ofrece el laboratorio. Lo leen las pantallas del alumno en cada pedido de página,
+    /// en lugar de la configuración propia de esta pieza (ADR-14016: el entorno deja de configurar la IA).
+    /// </summary>
+    /// <remarks>
+    /// ANÓNIMO Y SIN NADA SENSIBLE: dos booleanos. Si el servicio no contesta, quien llama dibuja como si no
+    /// se ofreciera ninguna función, que es lo mismo que el laboratorio hace sin modelo.
+    /// </remarks>
+    public Task<DataServiceOutcome<AiFeaturesView>> GetAiFeaturesAsync(CancellationToken cancellationToken = default) =>
+        SendAsync<object, AiFeaturesView>(HttpMethod.Get, AiFeaturesPath, request: null, accessToken: null, cancellationToken);
+
+    /// <summary>La configuración de IA, sin la clave: el servicio nunca la devuelve, ni entera ni en parte.</summary>
+    public Task<DataServiceOutcome<AiConfigurationView>> GetAiConfigurationAsync(
+        string? accessToken,
+        CancellationToken cancellationToken = default) =>
+        SendAsync<object, AiConfigurationView>(HttpMethod.Get, AiConfigurationPath, request: null, accessToken, cancellationToken);
+
+    /// <summary>Guarda cómo se ofrece cada función. Rige desde el pedido siguiente.</summary>
+    public Task<DataServiceOutcome<AiConfigurationView>> SaveAiFunctionsAsync(
+        AiFunctionsRequest request,
+        string? accessToken,
+        CancellationToken cancellationToken = default) =>
+        SendAsync<AiFunctionsRequest, AiConfigurationView>(HttpMethod.Put, AiConfigurationPath + "/funciones", request, accessToken, cancellationToken);
+
+    /// <summary>
+    /// Guarda el servidor de modelos. LA CLAVE VIAJA SÓLO EN ESTE CUERPO, del servidor de esta pieza al
+    /// servicio de datos; no vuelve en ninguna respuesta y esta pieza no la guarda.
+    /// </summary>
+    public Task<DataServiceOutcome<AiConfigurationView>> SaveAiServerAsync(
+        AiServerRequest request,
+        string? accessToken,
+        CancellationToken cancellationToken = default) =>
+        SendAsync<AiServerRequest, AiConfigurationView>(HttpMethod.Put, AiConfigurationPath + "/servidor", request, accessToken, cancellationToken);
+
+    /// <summary>Guarda el modelo y sus límites.</summary>
+    public Task<DataServiceOutcome<AiConfigurationView>> SaveAiModelAsync(
+        AiModelRequest request,
+        string? accessToken,
+        CancellationToken cancellationToken = default) =>
+        SendAsync<AiModelRequest, AiConfigurationView>(HttpMethod.Put, AiConfigurationPath + "/modelo", request, accessToken, cancellationToken);
+
+    /// <summary>Enciende o apaga la IA sin perder la configuración.</summary>
+    public Task<DataServiceOutcome<AiConfigurationView>> SwitchAiAsync(
+        AiSwitchRequest request,
+        string? accessToken,
+        CancellationToken cancellationToken = default) =>
+        SendAsync<AiSwitchRequest, AiConfigurationView>(HttpMethod.Put, AiConfigurationPath + "/interruptor", request, accessToken, cancellationToken);
+
+    /// <summary>Verifica el servidor GUARDADO: pide la lista de modelos y no manda ningún texto.</summary>
+    public Task<DataServiceOutcome<AiConnectionCheckResponse>> CheckAiConnectionAsync(
+        string? accessToken,
+        CancellationToken cancellationToken = default) =>
+        SendAsync<object, AiConnectionCheckResponse>(HttpMethod.Post, AiConfigurationPath + "/verificar-conexion", request: null, accessToken, cancellationToken);
+
+    /// <summary>Verifica el modelo GUARDADO, por su cliente de plazo largo.</summary>
+    public Task<DataServiceOutcome<AiModelCheckResponse>> CheckAiModelAsync(
+        string? accessToken,
+        CancellationToken cancellationToken = default) =>
+        SendAsync<object, AiModelCheckResponse>(AiModelCheckClient, HttpMethod.Post, AiConfigurationPath + "/verificar-modelo", request: null, accessToken, cancellationToken);
 
     private Task<DataServiceOutcome<TResponse>> PostAsync<TRequest, TResponse>(
         string path,

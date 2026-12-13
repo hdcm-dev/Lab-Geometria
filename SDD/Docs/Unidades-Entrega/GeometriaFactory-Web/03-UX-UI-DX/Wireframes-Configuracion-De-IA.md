@@ -40,7 +40,7 @@ Lo que el Product Owner fijó el 2026-12-11, y que este documento toma como dado
 - El servidor, la clave, el modelo y el encendido se configuran **sólo** desde acá, y sin reiniciar.
 - Hay dos acciones de comprobación: «Verificar conexión» y «Verificar modelo».
 - Hay un interruptor que apaga y enciende **sin perder la configuración**.
-- Los valores recomendados salen **de lo medido**.
+- Hay valores recomendados. **Que salgan de lo medido no lo fijó el Product Owner**: lo decidió la sesión (decisión 16, regla 9). Corregido el 2026-12-13.
 - Si el modelo falla, la superficie del alumno no se rompe, dice algo amable, y el administrador se entera.
 - Tres casos: la organización no provee IA en producción; hay otro servidor local; se pasa de un servidor a otro.
 
