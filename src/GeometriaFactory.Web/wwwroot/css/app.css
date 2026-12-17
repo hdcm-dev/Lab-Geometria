@@ -426,6 +426,9 @@ a { color: var(--color-brand-primary); }
 .gf-banner--confirmation { background: var(--color-background-success); color: var(--color-text-success); border-color: var(--color-brand-primary-tint); }
 .gf-banner--warning     { background: var(--color-background-warning); color: var(--color-text-warning); border-color: var(--color-text-warning); }
 .gf-banner--info         { background: var(--color-background-info);    color: var(--color-text-info);    border-color: var(--color-border-info); }
+/* Casilla con su texto (V1, fase 1588: la confirmación de un servicio externo en Funciones). El renglón entero es el objetivo. */
+.gf-check { display: flex; align-items: flex-start; gap: 8px; min-height: 24px; cursor: pointer; }
+.gf-check input { width: 16px; height: 16px; margin: 3px 0 0; flex: none; accent-color: var(--color-brand-primary); }
 
 /* ============================================================================
    Tarjetas, bloques y grillas

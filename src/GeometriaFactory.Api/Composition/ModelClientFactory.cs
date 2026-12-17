@@ -38,8 +38,8 @@ public sealed class ModelClientFactory : IModelClientFactory
         ArgumentNullException.ThrowIfNull(options);
 
         return kind == ModelServerKind.CompatibleConOpenAi
-            ? new OpenAiCompatibleChatClient(NewHttpClient(endpoint, key), model)
-            : OllamaRequestDefaults.CreateChatClient(options, endpoint, GuardedHandler(), key);
+            ? new OpenAiCompatibleChatClient(NewHttpClient(endpoint, key, options.OnlyLaboratoryNetwork), model)
+            : OllamaRequestDefaults.CreateChatClient(options, endpoint, GuardedHandler(options.OnlyLaboratoryNetwork), key);
     }
 
     public async Task<ModelListing> ListModelsAsync(ModelServerKind kind, Uri endpoint, string? key, CancellationToken cancellationToken)
@@ -91,8 +91,11 @@ public sealed class ModelClientFactory : IModelClientFactory
         }
     }
 
-    /// <summary>El manejador de toda conexión al servidor de modelos (condición 8).</summary>
-    public static SocketsHttpHandler GuardedHandler() => new()
+    /// <summary>
+    /// El manejador de toda conexión al servidor de modelos (condición 8). Con <paramref name="onlyLaboratoryNetwork"/>, además,
+    /// sólo a la red del laboratorio: lo guardado como propio no sale afuera aunque el DNS cambie (V1, fase 1588).
+    /// </summary>
+    public static SocketsHttpHandler GuardedHandler(bool onlyLaboratoryNetwork = false) => new()
     {
         AllowAutoRedirect = false,
         UseProxy = false,
@@ -104,7 +107,8 @@ public sealed class ModelClientFactory : IModelClientFactory
                 ? [literal]
                 : await Dns.GetHostAddressesAsync(host, cancellationToken).ConfigureAwait(false);
 
-            if (addresses.Length == 0 || !addresses.All(ModelServerAddress.IsAllowed))
+            if (addresses.Length == 0 || !addresses.All(ModelServerAddress.IsAllowed)
+                || (onlyLaboratoryNetwork && !addresses.All(ModelServerAddress.IsLaboratoryNetwork)))
             {
                 throw new HttpRequestException(HttpRequestError.ConnectionError, NotAllowed);
             }
@@ -124,9 +128,9 @@ public sealed class ModelClientFactory : IModelClientFactory
         },
     };
 
-    private static HttpClient NewHttpClient(Uri endpoint, string? key)
+    private static HttpClient NewHttpClient(Uri endpoint, string? key, bool onlyLaboratoryNetwork = false)
     {
-        var http = new HttpClient(GuardedHandler(), disposeHandler: true) { BaseAddress = endpoint, Timeout = Timeout.InfiniteTimeSpan };
+        var http = new HttpClient(GuardedHandler(onlyLaboratoryNetwork), disposeHandler: true) { BaseAddress = endpoint, Timeout = Timeout.InfiniteTimeSpan };
 
         if (!string.IsNullOrEmpty(key))
         {

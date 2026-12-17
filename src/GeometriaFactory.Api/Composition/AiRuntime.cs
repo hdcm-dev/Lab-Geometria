@@ -221,11 +221,12 @@ public sealed class AiRuntime : IDisposable
             HintsEnabled = row.Hints != HintsMode.NoSeOfrecen,
             ConceptsEnabled = row.Concepts != ConceptsMode.NoSeOfrece,
             ConceptsModelWriter = row.Concepts == ConceptsMode.RedactaLaIa,
+            OnlyLaboratoryNetwork = row.Location != ServerLocation.ServicioExterno,
         };
 
         var key = row.EncryptedKey is null ? null : _protector.TryUnprotect(row.EncryptedKey, row.KeyFingerprint);
         var keyUnreadable = row.EncryptedKey is not null && key is null;
-        var clientKey = string.Join('|', row.ServerKind, row.Endpoint, row.Model, row.EncryptedKey, row.KeepAlive, row.Enabled);
+        var clientKey = string.Join('|', row.ServerKind, row.Endpoint, row.Model, row.EncryptedKey, row.KeepAlive, row.Enabled, row.Location);
 
         IChatClient? client = null;
 

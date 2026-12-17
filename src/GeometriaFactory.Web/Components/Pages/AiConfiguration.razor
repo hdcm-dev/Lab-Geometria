@@ -28,9 +28,10 @@
    modelo marcado sólo por tamaño y tiempo; la redacción de conceptos sin marca, con su dato. Cada uno lleva
    su medición y su fecha. «Recomendado» sin medición sería una opinión con marca (wireframe §7).
 
-   FUERA DE ESTA FASE, Y ESCRITO PARA QUE NO SE LEA COMO OLVIDO: la variante «servicio externo» de Funciones
-   (wireframe §2.10) espera la pregunta 9 del Product Owner. Mientras tanto, con un servidor fuera de la red
-   del laboratorio esta pantalla no ofrece encender la IA ni la redacción de conceptos con IA. La verificación
+   SERVICIO EXTERNO (V1, fase 1588; respuesta del PO a las preguntas 9 y 10, 15/12): el raíz configura la IA para
+   todo el sistema y puede elegir un servicio externo; el panel lo avisa y pide confirmación al encenderla
+   (diálogo con qué viaja, wireframe §2.9) y al pasar las pistas a «con IA» con la IA encendida (casilla en
+   Funciones). La redacción de conceptos con IA sigue sin ofrecerse con un externo (condición 5). La verificación
    del modelo es SÍNCRONA (el servicio de la C1 contesta al terminar la precarga), en lugar de la consulta
    asíncrona del §4.3. *@
 
@@ -72,15 +73,22 @@ else
     }
 
     @* ---- Diálogo de encendido: sólo cuando falta verificar o la verificación falló (§4.4) ---------- *@
-    @if (Confirming && SwitchNeedsConfirmation(view))
+    @if (Confirming && (SwitchNeedsConfirmation(view) || IsExternal(view)))
     {
         <dialog class="gf-dialog" open aria-labelledby="ai-switch-heading" data-gf-dialog>
             <h2 id="ai-switch-heading">Encender la IA</h2>
-            <p class="gf-banner gf-banner--warning">
-                @UnverifiedReason(view). Si el servidor no responde, cada alumno espera hasta
-                @Seconds(view.TiempoSegundos) s y recibe la pista general.
-            </p>
-            <form method="post" @formname="ai-switch-confirmed" @onsubmit="() => SwitchAsync(true)"
+            @if (IsExternal(view))
+            {
+                <p class="gf-banner gf-banner--warning">@ExternalNotice</p>
+            }
+            @if (SwitchNeedsConfirmation(view))
+            {
+                <p class="gf-banner gf-banner--warning">
+                    @UnverifiedReason(view). Si el servidor no responde, cada alumno espera hasta
+                    @Seconds(view.TiempoSegundos) s y recibe la pista general.
+                </p>
+            }
+            <form method="post" @formname="ai-switch-confirmed" @onsubmit="() => SwitchAsync(true, IsExternal(view))"
                   data-gf-pending="Encendiendo la IA">
                 <AntiforgeryToken />
                 <div class="gf-footer-actions">
@@ -133,14 +141,7 @@ else
             @* Aviso de conservación: informativo y no de atención, como el del reseteo de `Panel-De-Cuentas`. *@
             <p class="gf-banner gf-banner--info gf-mt-3">Apagarla no borra nada: la configuración queda guardada.</p>
         }
-        else if (view.Estado == "Apagada" && IsExternal(view))
-        {
-            <p class="gf-caption gf-mt-3">
-                El servidor de modelos está fuera de la red del laboratorio. Encender la IA hacia un servicio
-                externo todavía no está disponible en esta pantalla.
-            </p>
-        }
-        else if (view.Estado == "Apagada" && SwitchNeedsConfirmation(view))
+        else if (view.Estado == "Apagada" && (IsExternal(view) || SwitchNeedsConfirmation(view)))
         {
             <a class="gf-btn gf-btn--primary gf-mt-4" href="/configuracion-ia?encender=confirmar">Encender la IA</a>
         }
@@ -196,6 +197,14 @@ else
                     }
                 </span>
             </div>
+            @if (IsOn(view) && IsExternal(view))
+            {
+                <p class="gf-banner gf-banner--warning gf-mt-3">@ExternalNotice</p>
+                <label class="gf-check gf-mt-2">
+                    <input type="checkbox" name="Functions.ConfirmoServicioExterno" value="true" />
+                    Lo leí: si las pistas pasan a redactarse con IA, eso viaja al servicio externo.
+                </label>
+            }
             <div class="gf-footer-actions">
                 <a href="/configuracion-ia?recomendados=funciones">Usar los recomendados</a>
                 <button type="submit" class="gf-btn gf-btn--primary">Guardar las funciones</button>
@@ -435,6 +444,7 @@ else
     {
         public string? Pistas { get; set; }
         public string? Conceptos { get; set; }
+        public bool ConfirmoServicioExterno { get; set; }
     }
 
     public sealed class ServerInput
@@ -522,7 +532,8 @@ else
 
     private async Task SaveFunctionsAsync()
     {
-        var request = new AiFunctionsRequest(Functions?.Pistas ?? string.Empty, Functions?.Conceptos ?? string.Empty);
+        var request = new AiFunctionsRequest(Functions?.Pistas ?? string.Empty, Functions?.Conceptos ?? string.Empty,
+            Functions?.ConfirmoServicioExterno == true);
         Apply("funciones", await DataService.SaveAiFunctionsAsync(request, Session.UseAccessToken()), "Funciones guardadas");
     }
 
@@ -563,10 +574,10 @@ else
         Apply("modelo", await DataService.SaveAiModelAsync(request, Session.UseAccessToken()), "Modelo guardado");
     }
 
-    private async Task SwitchAsync(bool on)
+    private async Task SwitchAsync(bool on, bool confirmedExternal = false)
     {
         _dialogsClosed = true;
-        var outcome = await DataService.SwitchAiAsync(new AiSwitchRequest(on), Session.UseAccessToken());
+        var outcome = await DataService.SwitchAiAsync(new AiSwitchRequest(on, on && confirmedExternal), Session.UseAccessToken());
         Apply("interruptor", outcome, on ? "IA encendida. Rige desde el próximo pedido." : "IA apagada. La configuración quedó guardada.", suffix: false);
     }
 
@@ -656,6 +667,11 @@ else
     private static bool IsOn(AiConfigurationView view) => view.Estado is "Encendida" or "ConFallas";
 
     private static bool IsExternal(AiConfigurationView view) => view.DondeCorre == "ServicioExterno";
+
+    /// <summary>Qué viaja a un servicio externo (wireframe §2.9; condición 5: la pregunta del alumno no sale).</summary>
+    private const string ExternalNotice = "Este servidor está fuera de la red del laboratorio. Con las pistas redactadas por IA, " +
+        "por cada advertencia viajan el tipo de figura, si es área o volumen, el valor que declaró el alumno y si es mayor o " +
+        "menor que el esperado. No viajan el trabajo, el nombre ni el correo de nadie.";
 
     private static bool HasServerAndModel(AiConfigurationView view) => view.Direccion is not null && view.Modelo is not null;
 
@@ -792,5 +808,9 @@ else
 
     private static string Hour(DateTimeOffset at) => at.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture);
 
-    private static string Seconds(double value) => value.ToString("0.#", CultureInfo.GetCultureInfo("es-AR"));
+    // V1 (fase 1588): con InvariantGlobalization (Directory.Build.props) no hay cultura «es-AR» y pedirla lanza
+    // CultureNotFoundException: la pantalla daba 500 al mostrar segundos. La coma decimal va con un formato propio.
+    private static readonly NumberFormatInfo DecimalComma = new() { NumberDecimalSeparator = ",", NumberGroupSeparator = "." };
+
+    private static string Seconds(double value) => value.ToString("0.#", DecimalComma);
 }
