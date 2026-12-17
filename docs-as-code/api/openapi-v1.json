@@ -1486,6 +1486,221 @@
           }
         ]
       }
+    },
+    "/v1/ia/funciones": {
+      "get": {
+        "tags": [
+          "GeometriaFactory.Api"
+        ],
+        "summary": "Qué funciones de IA ofrece el laboratorio",
+        "operationId": "AiFeatures",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiFeaturesView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/configuracion-ia": {
+      "get": {
+        "tags": [
+          "GeometriaFactory.Api"
+        ],
+        "summary": "La configuración de IA del laboratorio, sin la clave",
+        "operationId": "GetAiConfiguration",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiConfigurationView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/configuracion-ia/funciones": {
+      "put": {
+        "tags": [
+          "GeometriaFactory.Api"
+        ],
+        "summary": "Guarda cómo se ofrecen las pistas y el asistente de conceptos",
+        "operationId": "SaveAiFunctions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiFunctionsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/configuracion-ia/servidor": {
+      "put": {
+        "tags": [
+          "GeometriaFactory.Api"
+        ],
+        "summary": "Guarda el servidor de modelos; la clave se cifra y no se vuelve a mostrar",
+        "operationId": "SaveAiServer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiServerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/configuracion-ia/modelo": {
+      "put": {
+        "tags": [
+          "GeometriaFactory.Api"
+        ],
+        "summary": "Guarda el modelo y sus límites",
+        "operationId": "SaveAiModel",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiModelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/configuracion-ia/interruptor": {
+      "put": {
+        "tags": [
+          "GeometriaFactory.Api"
+        ],
+        "summary": "Apaga o enciende la IA sin perder la configuración",
+        "operationId": "SwitchAi",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiSwitchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/configuracion-ia/verificar-conexion": {
+      "post": {
+        "tags": [
+          "GeometriaFactory.Api"
+        ],
+        "summary": "Verifica la conexión con el servidor guardado y lista sus modelos",
+        "operationId": "CheckAiConnection",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiConnectionCheckResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/configuracion-ia/verificar-modelo": {
+      "post": {
+        "tags": [
+          "GeometriaFactory.Api"
+        ],
+        "summary": "Verifica que el modelo guardado conteste",
+        "operationId": "CheckAiModel",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiModelCheckResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -1690,6 +1905,362 @@
           }
         }
       },
+      "AiChangeView": {
+        "required": [
+          "cuando",
+          "campo",
+          "antes",
+          "despues"
+        ],
+        "type": "object",
+        "properties": {
+          "cuando": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "campo": {
+            "type": "string"
+          },
+          "antes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "despues": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AiCheckView": {
+        "required": [
+          "cuando",
+          "resultado"
+        ],
+        "type": "object",
+        "properties": {
+          "cuando": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resultado": {
+            "type": "string"
+          }
+        }
+      },
+      "AiConfigurationView": {
+        "required": [
+          "estado",
+          "pistas",
+          "conceptos",
+          "tipoDeServidor",
+          "direccion",
+          "dondeCorre",
+          "tieneClave",
+          "claveCargadaEl",
+          "llaveDelDespliegueDisponible",
+          "modelo",
+          "tiempoSegundos",
+          "maxObservaciones",
+          "permanencia",
+          "conexion",
+          "verificacionDelModelo",
+          "ultimaFalla",
+          "variablesIgnoradas",
+          "cambiosRecientes"
+        ],
+        "type": "object",
+        "properties": {
+          "estado": {
+            "type": "string"
+          },
+          "pistas": {
+            "type": "string"
+          },
+          "conceptos": {
+            "type": "string"
+          },
+          "tipoDeServidor": {
+            "type": "string"
+          },
+          "direccion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dondeCorre": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tieneClave": {
+            "type": "boolean"
+          },
+          "claveCargadaEl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "llaveDelDespliegueDisponible": {
+            "type": "boolean"
+          },
+          "modelo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tiempoSegundos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "maxObservaciones": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "permanencia": {
+            "type": "string"
+          },
+          "conexion": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AiCheckView"
+              }
+            ]
+          },
+          "verificacionDelModelo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AiCheckView"
+              }
+            ]
+          },
+          "ultimaFalla": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AiFailureView"
+              }
+            ]
+          },
+          "variablesIgnoradas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cambiosRecientes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiChangeView"
+            }
+          }
+        }
+      },
+      "AiConnectionCheckResponse": {
+        "required": [
+          "resultado",
+          "modelos",
+          "milisegundos"
+        ],
+        "type": "object",
+        "properties": {
+          "resultado": {
+            "type": "string"
+          },
+          "modelos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "milisegundos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "AiFailureView": {
+        "required": [
+          "cuando",
+          "tipo",
+          "veces"
+        ],
+        "type": "object",
+        "properties": {
+          "cuando": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tipo": {
+            "type": "string"
+          },
+          "veces": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "AiFeaturesView": {
+        "required": [
+          "pistas",
+          "conceptos"
+        ],
+        "type": "object",
+        "properties": {
+          "pistas": {
+            "type": "boolean"
+          },
+          "conceptos": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AiFunctionsRequest": {
+        "required": [
+          "pistas",
+          "conceptos"
+        ],
+        "type": "object",
+        "properties": {
+          "pistas": {
+            "type": "string"
+          },
+          "conceptos": {
+            "type": "string"
+          },
+          "confirmoServicioExterno": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "AiModelCheckResponse": {
+        "required": [
+          "resultado",
+          "milisegundos"
+        ],
+        "type": "object",
+        "properties": {
+          "resultado": {
+            "type": "string"
+          },
+          "milisegundos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "AiModelRequest": {
+        "required": [
+          "modelo"
+        ],
+        "type": "object",
+        "properties": {
+          "modelo": {
+            "type": "string"
+          },
+          "tiempoSegundos": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "maxObservaciones": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "permanencia": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AiServerRequest": {
+        "required": [
+          "tipoDeServidor",
+          "direccion"
+        ],
+        "type": "object",
+        "properties": {
+          "tipoDeServidor": {
+            "type": "string"
+          },
+          "direccion": {
+            "type": "string"
+          },
+          "clave": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quitarClave": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "AiSwitchRequest": {
+        "required": [
+          "encendida"
+        ],
+        "type": "object",
+        "properties": {
+          "encendida": {
+            "type": "boolean"
+          },
+          "confirmoServicioExterno": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
       "ConceptAnswerResponse": {
         "required": [
           "form",
@@ -1754,6 +2325,15 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ConceptBreakdownEntry"
+            }
+          },
+          "parts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ConceptAnswerResponse"
             }
           }
         }
