@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 
@@ -19,13 +20,31 @@ public static class ModeloQueNoContesta
     private static readonly List<TcpClient> Retenidas = [];
 
     /// <summary>Levanta el servidor y devuelve su dirección.</summary>
+    /// <remarks>
+    /// DESDE `ADR-14016` LA IA SE CONFIGURA EN EL PANEL Y LA GUARDA NO ADMITE EL BUCLE LOCAL (condición 8). Por eso
+    /// escucha en todas las interfaces y anuncia una IPv4 privada de la máquina, que la guarda clasifica como red
+    /// del laboratorio (V1, fase 1588). Sin ninguna, falla nombrando el motivo en lugar de dejar la pista sin probar.
+    /// </remarks>
     public static string Levantar()
     {
-        _escucha = new TcpListener(IPAddress.Loopback, 0);
+        var direccion = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
+            .Where(n => n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up
+                && n.NetworkInterfaceType != System.Net.NetworkInformation.NetworkInterfaceType.Loopback)
+            .SelectMany(n => n.GetIPProperties().UnicastAddresses).Select(a => a.Address)
+            .FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork && EsPrivada(a))
+            ?? throw new InvalidOperationException(
+                "El modelo que no contesta necesita una IPv4 privada en la máquina: la guarda de la IA no admite el bucle local.");
+        _escucha = new TcpListener(IPAddress.Any, 0);
         _escucha.Start();
         var puerto = ((IPEndPoint)_escucha.LocalEndpoint).Port;
         _ = AceptarAsync(_escucha);
-        return $"http://127.0.0.1:{puerto}";
+        return $"http://{direccion}:{puerto}";
+    }
+
+    private static bool EsPrivada(IPAddress a)
+    {
+        var b = a.GetAddressBytes();
+        return b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168);
     }
 
     public static void Bajar()

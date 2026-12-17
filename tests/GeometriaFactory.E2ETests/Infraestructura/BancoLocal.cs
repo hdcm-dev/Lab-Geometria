@@ -97,8 +97,6 @@ public static class BancoLocal
             ["ConnectionStrings__Store"] = $"Data Source={Path.Combine(_trabajo, "banco.db")}",
             ["AccessToken__SigningKey"] = claveDeFirma,
             ["Kestrel__Endpoints__Http__Url"] = urlApi,
-            ["AI__Endpoint"] = urlModelo,
-            ["AI__Model"] = "modelo-que-no-contesta",
         });
 
         await EsperarAsync($"{urlApi}/salud", "el servicio de datos", _servicioDeDatos);
@@ -109,12 +107,12 @@ public static class BancoLocal
             // sobre esta dirección, y sin ella `Uri` se come el último segmento.
             ["ApiBaseUrl"] = urlApi + "/",
             ["Kestrel__Endpoints__Http__Url"] = urlWeb,
-            ["AI__HintsEnabled"] = "true",
         });
 
         await EsperarAsync($"{urlWeb}/ingreso", "la pieza pública", _piezaPublica);
 
         var (correo, clave) = await SembrarAdministradorAsync(urlApi);
+        await EncenderLaIaAsync(urlApi, correo, clave, urlModelo);
 
         TestContext.Progress.WriteLine($"Banco local en pie · pública {urlWeb} · datos {urlApi}");
         return (urlWeb, urlApi, correo, clave);
@@ -161,6 +159,38 @@ public static class BancoLocal
     /// credencial del docente. Acá el almacén es de esta corrida y no hay nadie: el
     /// aprovisionamiento inicial es lo primero que pasa, como en un laboratorio recién montado.
     /// </remarks>
+    /// <summary>
+    /// Desde `ADR-14016` la IA no se lee del entorno: se configura en el panel. El banco hace lo que haría el
+    /// administrador —servidor, modelo, pistas con IA y encendido— contra el modelo que no contesta (V1, fase 1588).
+    /// </summary>
+    private static async Task EncenderLaIaAsync(string urlApi, string correo, string clave, string urlModelo)
+    {
+        using var cliente = new HttpClient { BaseAddress = new Uri(urlApi + "/v1/") };
+        var ingreso = await cliente.PostAsJsonAsync("auth/token", new { email = correo, password = clave });
+        ingreso.EnsureSuccessStatusCode();
+        var testigo = (await ingreso.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString();
+        cliente.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", testigo);
+
+        var pasos = new (string Ruta, object Cuerpo)[]
+        {
+            ("configuracion-ia/servidor", new { tipoDeServidor = "Ollama", direccion = urlModelo }),
+            ("configuracion-ia/modelo", new { modelo = "modelo-que-no-contesta", tiempoSegundos = 8, maxObservaciones = 5, permanencia = "30m" }),
+            ("configuracion-ia/funciones", new { pistas = "RedactadasPorIa", conceptos = "Fichas" }),
+            ("configuracion-ia/interruptor", new { encendida = true }),
+        };
+
+        foreach (var (ruta, cuerpo) in pasos)
+        {
+            var respuesta = await cliente.PutAsJsonAsync(ruta, cuerpo);
+
+            if (!respuesta.IsSuccessStatusCode)
+            {
+                throw new InvalidOperationException(
+                    $"El banco local no pudo encender la IA ({ruta}): HTTP {(int)respuesta.StatusCode} · {await respuesta.Content.ReadAsStringAsync()}");
+            }
+        }
+    }
+
     private static async Task<(string Correo, string Clave)> SembrarAdministradorAsync(string urlApi)
     {
         var correo = "e2e.admin@prueba-automatica.invalid";
