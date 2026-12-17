@@ -71,6 +71,13 @@ public sealed class AiOptions
     public string KeepAlive { get; set; } = DefaultKeepAlive;
 
     /// <summary>
+    /// V1 (fase 1588, refutación): el servidor se guardó como de la red del laboratorio, así que al conectar también tiene
+    /// que resolver a una dirección de esa red. Sin esto, un cambio de DNS después de guardar mandaría los datos a un
+    /// servicio externo sin la confirmación del administrador (condición 5).
+    /// </summary>
+    public bool OnlyLaboratoryNetwork { get; set; }
+
+    /// <summary>
     /// Lo lee la Web para mostrar el botón de pistas. <c>false</c> por omisión: con el flag apagado la
     /// pantalla no cambia y no pide nada.
     /// </summary>

@@ -21,7 +21,9 @@ para que la formulacion de las nuevas pantallas sean como si la hubiese escrito 
 - al desplegar se fijan sólo la base, el administrador y las llaves;
 - botones «Verificar conexión» y «Verificar modelo»;
 - interruptor sin perder la configuración;
-- recomendados salidos de lo medido;
+- valores recomendados (proveedor, modelo y parámetros). De dónde salen no lo fijó el Product Owner: lo decidió la sesión
+  (decisión 16, regla 9), que los toma de lo medido. Corregido el 2026-12-13: la versión anterior le atribuía «salidos de
+  lo medido», que era un agregado del resumen;
 - falla amigable con aviso al administrador;
 - tres casos: la organización no provee IA (servicio externo con clave), otro servidor local y cambio de proveedor.
 

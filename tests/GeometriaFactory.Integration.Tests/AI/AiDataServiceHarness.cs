@@ -20,8 +20,9 @@ internal sealed class AiDataServiceHarness : DataServiceHarness
         string storePath,
         Action<IServiceCollection>? services = null,
         string? environment = null,
-        IReadOnlyDictionary<string, string?>? settings = null)
-        : base(storePath, settings)
+        IReadOnlyDictionary<string, string?>? settings = null,
+        bool seedAi = true)
+        : base(storePath, settings, seedAi)
     {
         _services = services;
         _environment = environment;

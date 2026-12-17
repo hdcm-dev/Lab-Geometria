@@ -62,6 +62,15 @@ public sealed class ContractRoutePrefixTests : IDisposable
         ("IA-V1", "POST", "/v1/interpretaciones/pistas"),
         // Alta del asistente de conceptos (`ADR-14013`).
         ("IA-V3", "POST", "/v1/conceptos/consultas"),
+        // Alta del panel de configuración de IA (`ADR-14016`, expediente 0006).
+        ("IA-C1", "GET", "/v1/ia/funciones"),
+        ("IA-C2", "GET", "/v1/configuracion-ia"),
+        ("IA-C3", "PUT", "/v1/configuracion-ia/funciones"),
+        ("IA-C4", "PUT", "/v1/configuracion-ia/servidor"),
+        ("IA-C5", "PUT", "/v1/configuracion-ia/modelo"),
+        ("IA-C6", "PUT", "/v1/configuracion-ia/interruptor"),
+        ("IA-C7", "POST", "/v1/configuracion-ia/verificar-conexion"),
+        ("IA-C8", "POST", "/v1/configuracion-ia/verificar-modelo"),
     ];
 
     private readonly string _storePath = DataServiceHarness.ReserveStorePath();
@@ -145,15 +154,16 @@ public sealed class ContractRoutePrefixTests : IDisposable
     [Fact]
     public void NineteenPointsEighteenUnderThePrefixAndOneExempt()
     {
-        Assert.Equal(19, Contrato.Length);
-        Assert.Equal(18, Contrato.Count(p => p.Ruta.StartsWith("/v1/", StringComparison.Ordinal)));
+        // `ADR-14016` suma los ocho puntos del panel de IA: veintisiete y veintiséis.
+        Assert.Equal(27, Contrato.Length);
+        Assert.Equal(26, Contrato.Count(p => p.Ruta.StartsWith("/v1/", StringComparison.Ordinal)));
         Assert.Single(Contrato, p => IsExempt(p.Ruta));
 
         var publicadasDelContrato = PublishedRoutes()
             .Where(r => r.Ruta.StartsWith("/v1/", StringComparison.Ordinal))
             .Distinct()
             .Count();
-        Assert.Equal(18, publicadasDelContrato);
+        Assert.Equal(26, publicadasDelContrato);
     }
 
     // ------------------------------------------------------------ sin prefijo: 404 ----------

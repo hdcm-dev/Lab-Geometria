@@ -1,4 +1,5 @@
 using GeometriaFactory.Domain.Entities;
+using GeometriaFactory.Infrastructure.AI.Configuration;
 using Microsoft.EntityFrameworkCore;
 
 namespace GeometriaFactory.Infrastructure.Persistence;
@@ -35,6 +36,12 @@ public sealed class GeometriaFactoryDbContext : DbContext
 
     /// <summary>La huella del asistente de conceptos (REQ-IA-30).</summary>
     public DbSet<ConceptTraceRow> ConceptTraces => Set<ConceptTraceRow>();
+
+    /// <summary>La configuración de IA: una fila o ninguna (`ADR-14016`).</summary>
+    public DbSet<AiConfigurationRow> AiConfiguration => Set<AiConfigurationRow>();
+
+    /// <summary>Los cambios de esa fila (`ADR-14016`, condición 9).</summary>
+    public DbSet<AiConfigurationChangeRow> AiConfigurationChanges => Set<AiConfigurationChangeRow>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

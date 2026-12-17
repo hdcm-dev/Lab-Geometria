@@ -35,7 +35,7 @@ namespace GeometriaFactory.Integration.Tests;
 /// sobre la cuenta de administrador; y **ninguna respuesta servida al navegador contiene el
 /// testigo de sesión**, comparado contra el testigo literal y no contra una forma.
 /// </remarks>
-public sealed class AccountLifecycleWebSurfaceTests : IDisposable
+public sealed partial class AccountLifecycleWebSurfaceTests : IDisposable
 {
     private const string AdministratorEmail = "docente@frre.utn.edu.ar";
     private const string AdministratorPassword = "la-que-eligio-el-docente";
@@ -73,7 +73,11 @@ public sealed class AccountLifecycleWebSurfaceTests : IDisposable
     public AccountLifecycleWebSurfaceTests(ITestOutputHelper output)
     {
         _output = output;
-        _dataService = new DataServiceHarness(_storePath);
+        // Con la llave del despliegue, como en producción: la superficie de configuración de IA guarda la clave cifrada.
+        _dataService = new DataServiceHarness(_storePath, new Dictionary<string, string?>
+        {
+            ["AiSecrets:EncryptionKey"] = "llave-de-prueba-del-despliegue-de-32-bytes-o-mas",
+        });
         _publicPiece = new PublicPieceHarness(_dataService.Server.CreateHandler());
         _browser = _publicPiece.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
         {

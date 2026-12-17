@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using GeometriaFactory.Infrastructure.AI;
+using GeometriaFactory.Infrastructure.AI.Configuration;
 using Xunit;
 
 namespace GeometriaFactory.Integration.Tests.AI;
@@ -24,9 +25,6 @@ public sealed class ConfigurationKeysManifestTests
     });
 
     /// <summary>Las claves que lee el servicio de datos: las propiedades de <see cref="AiOptions"/>.</summary>
-    private static SortedSet<string> ApiKeys() =>
-        new(typeof(AiOptions).GetProperties().Where(p => p.CanWrite).Select(p => p.Name), StringComparer.Ordinal);
-
     /// <summary>Las claves que lee la pieza pública: cada literal <c>"AI:Clave"</c> de su código.</summary>
     private static SortedSet<string> WebKeys()
     {
@@ -47,12 +45,6 @@ public sealed class ConfigurationKeysManifestTests
         return keys;
     }
 
-    private static SortedSet<string> AppSettingsAiKeys(string piece)
-    {
-        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(Root.Value, "src", piece, "appsettings.json")));
-        return new(doc.RootElement.GetProperty("AI").EnumerateObject().Select(p => p.Name), StringComparer.Ordinal);
-    }
-
     private static SortedSet<string> ManifestKeys(string piece)
     {
         using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(Root.Value, "deploy", "manifiesto-claves-ia.json")));
@@ -60,23 +52,30 @@ public sealed class ConfigurationKeysManifestTests
             .Select(p => p.Name.StartsWith("AI__", StringComparison.Ordinal) ? p.Name[4..] : "!" + p.Name), StringComparer.Ordinal);
     }
 
+    /// <summary>
+    /// `ADR-14016`: el servicio de datos no lee ninguna <c>AI__*</c> y su <c>appsettings.json</c> no trae la sección.
+    /// Lo único que se fija al desplegar es la llave de <see cref="AiSecretOptions"/>, y el manifiesto la nombra.
+    /// </summary>
     [Fact]
-    public void Claves_Api_EnAppsettingsYEnElManifiesto()
+    public void Claves_Api_SoloLaLlaveDelDespliegue()
     {
-        var code = ApiKeys();
-        Assert.Equal(code, AppSettingsAiKeys("GeometriaFactory.Api"));
+        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(Root.Value, "src", "GeometriaFactory.Api", "appsettings.json")));
+        Assert.False(doc.RootElement.TryGetProperty("AI", out _));
+
+        var code = new SortedSet<string>(
+            typeof(AiSecretOptions).GetProperties().Where(p => p.CanWrite).Select(p => $"!{AiSecretOptions.SectionName}__{p.Name}"),
+            StringComparer.Ordinal);
         Assert.Equal(code, ManifestKeys("api"));
-        Assert.Equal(code, new SortedSet<string>(AiEnablement.KnownKeys, StringComparer.Ordinal));
     }
 
     [Fact]
-    public void Claves_Web_EnAppsettingsYEnElManifiesto()
+    public void Claves_Web_NingunaDeIa()
     {
-        var code = WebKeys();
-        Assert.Contains("ConceptsEnabled", code);
-        Assert.Contains("HintsEnabled", code);
-        Assert.Equal(code, AppSettingsAiKeys("GeometriaFactory.Web"));
-        Assert.Equal(code, ManifestKeys("web"));
+        // ADR-14016, C2: la pieza pública trae del servicio qué funciones se ofrecen (`GET /v1/ia/funciones`).
+        Assert.Empty(WebKeys());
+        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(Root.Value, "src", "GeometriaFactory.Web", "appsettings.json")));
+        Assert.False(doc.RootElement.TryGetProperty("AI", out _));
+        Assert.Empty(ManifestKeys("web"));
     }
 
     /// <summary>Fusionar no es encender, y la dirección no viaja en el repo: los valores por omisión lo dicen.</summary>
@@ -97,8 +96,7 @@ public sealed class ConfigurationKeysManifestTests
             }
         }
 
-        Assert.Equal(string.Empty, pieces.GetProperty("api").GetProperty("AI__Endpoint").GetProperty("omision").GetString());
-        Assert.Equal(string.Empty, pieces.GetProperty("api").GetProperty("AI__Model").GetProperty("omision").GetString());
+        Assert.Equal(string.Empty, pieces.GetProperty("api").GetProperty("AiSecrets__EncryptionKey").GetProperty("omision").GetString());
         Assert.DoesNotMatch(@"https?://|\d+\.\d+\.\d+\.\d+|:11434", text);
     }
 }

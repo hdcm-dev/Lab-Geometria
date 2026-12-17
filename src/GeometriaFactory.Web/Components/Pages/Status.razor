@@ -7,7 +7,7 @@
 @inject DataProtectionState Claves
 @inject StartupObservations Arranque
 @inject ILogger<Status> Logger
-@inject IConfiguration Configuration
+@inject AiFeatures AiFeatures
 
 @* APARTAMIENTO AP-03 (`Plan-Etapa-A.md` §2.3): esta página NO es una de las once superficies
    aprobadas de `Linea-Base-Visual.md`. Es andamiaje de la etapa `a` y se declara expresamente
@@ -55,7 +55,7 @@
         <dd data-gf-assistant-ai>@(_health.AssistantAi ?? "Sin informar")</dd>
 
         <dt>Asistente de conceptos en esta pantalla</dt>
-        <dd>@(Configuration.GetValue("AI:ConceptsEnabled", false) ? "Encendido" : "Apagado (AI__ConceptsEnabled)")</dd>
+        <dd>@(_conceptsOffered ? "Se ofrece" : "No se ofrece (se elige en la configuración de IA)")</dd>
     </dl>
     <p class="read-at">Leído a las @_readAt.ToString("HH:mm:ss") del reloj de esta página.</p>
 }
@@ -153,6 +153,7 @@ else
     private string? _failure;
     private bool _loading;
     private DateTimeOffset _readAt;
+    private bool _conceptsOffered;
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
@@ -164,6 +165,7 @@ else
         try
         {
             _health = await DataService.GetServiceHealthAsync();
+            _conceptsOffered = (await AiFeatures.ReadAsync()).Conceptos;
             _readAt = DateTimeOffset.Now;
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)

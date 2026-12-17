@@ -3,7 +3,7 @@
 @layout WorkShell
 @inject DataServiceClient DataService
 @inject SessionState Session
-@inject IConfiguration Configuration
+@inject AiFeatures AiFeatures
 @using System.Text.Json
 @using GeometriaFactory.Contracts.Works
 
@@ -637,10 +637,10 @@ else
     private WorkHintsForm HintsForm => HintsInput ??= new WorkHintsForm();
 
     /// <summary>
-    /// <c>AI:HintsEnabled</c> de la configuración propia de esta pieza. **<c>false</c> por omisión**:
-    /// sin la llave la pantalla queda exactamente como antes de la capa de IA (D-FLAG).
+    /// Si el laboratorio ofrece pistas, leído del servicio de datos en cada pedido (ADR-14016). Sin
+    /// respuesta, no se ofrecen y la pantalla queda exactamente como antes de la capa de IA (D-FLAG).
     /// </summary>
-    private bool HintsEnabled => Configuration.GetValue("AI:HintsEnabled", false);
+    private bool HintsEnabled { get; set; }
 
     /// <summary>Si esta petición es el envío del formulario de pistas.</summary>
     private bool IsHintsPost =>
@@ -703,6 +703,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        HintsEnabled = (await AiFeatures.ReadAsync()).Pistas;
         await Session.LoadAsync();
 
         if (!Session.IsOpen || Session.IsAdministrator || !InEdition)

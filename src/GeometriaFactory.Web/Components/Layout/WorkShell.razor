@@ -171,6 +171,8 @@
     [
         new("Entrega de la comisión", "/entrega-comision", "ClassList"),
         new("Cuentas",                "/cuentas",          "Accounts"),
+        // ADR-14016: superficie propia y tercer destino; «Mi contraseña» sigue cerrando la barra de los dos papeles.
+        new("Configuración de IA",    "/configuracion-ia", "AiSettings"),
         new("Mi contraseña",          "/mi-contrasena?papel=administrador", "Key"),
     ];
 
@@ -226,6 +228,7 @@
             ? Session.IsAdministrator
             : path.StartsWith("/entrega-comision", StringComparison.Ordinal) ||
               path.StartsWith("/cuentas", StringComparison.Ordinal) ||
+              path.StartsWith("/configuracion-ia", StringComparison.Ordinal) ||
               uri.Query.Contains("papel=administrador", StringComparison.Ordinal);
     }
 }

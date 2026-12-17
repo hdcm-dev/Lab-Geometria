@@ -1,13 +1,13 @@
 @using GeometriaFactory.Contracts.Concepts
 @inject DataServiceClient DataService
 @inject SessionState Session
-@inject IConfiguration Configuration
+@inject AiFeatures AiFeatures
 
 @* «PREGUNTÁ UN CONCEPTO» (ADR-14013; rebanada del banco de traslado del 2026-11-11).
    AYUDA A ENTENDER Y A ENCONTRAR, NO HACE EL EJERCICIO: la respuesta es una ficha, un paso fijo o una
    negativa útil; nunca el valor, la fórmula, el JSON ni el método. Lo de la advertencia concreta es de
    «Ver pistas», que sigue al lado.
-   APAGADO (`AI:ConceptsEnabled` en `false`, el valor por omisión) NO SE DIBUJA NADA y no hay pedido nuevo.
+   SIN OFRECER (lo decide el administrador en la configuración de IA, ADR-14016) NO SE DIBUJA NADA y no hay pedido nuevo.
    Es un formulario de página entera, como el de pistas: sin guion propio y con región viva. *@
 
 @if (Visible)
@@ -113,8 +113,10 @@
     private ConceptAnswerResponse? _answer;
     private bool _unavailable;
 
-    /// <summary><c>AI:ConceptsEnabled</c>; <c>false</c> por omisión (REQ-IA-17).</summary>
-    private bool Enabled => Configuration.GetValue("AI:ConceptsEnabled", false);
+    /// <summary>Si el laboratorio ofrece el asistente, leído del servicio de datos en cada pedido (ADR-14016).</summary>
+    private bool Enabled { get; set; }
+
+    protected override async Task OnInitializedAsync() => Enabled = (await AiFeatures.ReadAsync()).Conceptos;
 
     private bool Visible => Enabled && Session.IsOpen;
 
